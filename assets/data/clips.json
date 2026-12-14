@@ -1,0 +1,272 @@
+{
+  "asian_city": {
+    "TPV": "assets/replays/asian_city/tpv.mp4",
+    "Ego": "assets/replays/asian_city/ego.mp4",
+    "Poster": "assets/replays/asian_city/poster.webp",
+    "Track": "assets/replays/asian_city/track.json"
+  },
+  "brass_mod": {
+    "TPV": "assets/replays/brass_mod/tpv.mp4",
+    "Ego": "assets/replays/brass_mod/ego.mp4",
+    "Poster": "assets/replays/brass_mod/poster.webp",
+    "Track": "assets/replays/brass_mod/track.json"
+  },
+  "building": {
+    "TPV": "assets/replays/building/tpv.mp4",
+    "Ego": "assets/replays/building/ego.mp4",
+    "Poster": "assets/replays/building/poster.webp",
+    "Track": "assets/replays/building/track.json"
+  },
+  "cells": {
+    "TPV": "assets/replays/cells/tpv.mp4",
+    "Ego": "assets/replays/cells/ego.mp4",
+    "Poster": "assets/replays/cells/poster.webp",
+    "Track": "assets/replays/cells/track.json"
+  },
+  "chemical": {
+    "TPV": "assets/replays/chemical/tpv.mp4",
+    "Ego": "assets/replays/chemical/ego.mp4",
+    "Poster": "assets/replays/chemical/poster.webp",
+    "Track": "assets/replays/chemical/track.json"
+  },
+  "classroom": {
+    "TPV": "assets/replays/classroom/tpv.mp4",
+    "Ego": "assets/replays/classroom/ego.mp4",
+    "Poster": "assets/replays/classroom/poster.webp",
+    "Track": "assets/replays/classroom/track.json"
+  },
+  "college": {
+    "TPV": "assets/replays/college/tpv.mp4",
+    "Ego": "assets/replays/college/ego.mp4",
+    "Poster": "assets/replays/college/poster.webp",
+    "Track": "assets/replays/college/track.json"
+  },
+  "command": {
+    "TPV": "assets/replays/command/tpv.mp4",
+    "Ego": "assets/replays/command/ego.mp4",
+    "Poster": "assets/replays/command/poster.webp",
+    "Track": "assets/replays/command/track.json"
+  },
+  "comply": {
+    "TPV": "assets/replays/comply/tpv.mp4",
+    "Ego": "assets/replays/comply/ego.mp4",
+    "Poster": "assets/replays/comply/poster.webp",
+    "Track": "assets/replays/comply/track.json"
+  },
+  "factory": {
+    "TPV": "assets/replays/factory/tpv.mp4",
+    "Ego": "assets/replays/factory/ego.mp4",
+    "Poster": "assets/replays/factory/poster.webp",
+    "Track": "assets/replays/factory/track.json"
+  },
+  "farm": {
+    "TPV": "assets/replays/farm/tpv.mp4",
+    "Ego": "assets/replays/farm/ego.mp4",
+    "Poster": "assets/replays/farm/poster.webp",
+    "Track": "assets/replays/farm/track.json"
+  },
+  "gym_flux": {
+    "TPV": "assets/replays/gym_flux/tpv.mp4",
+    "Ego": "assets/replays/gym_flux/ego.mp4",
+    "Poster": "assets/replays/gym_flux/poster.webp",
+    "Track": "assets/replays/gym_flux/track.json"
+  },
+  "gym_guard": {
+    "TPV": "assets/replays/gym_guard/tpv.mp4",
+    "Ego": "assets/replays/gym_guard/ego.mp4",
+    "Poster": "assets/replays/gym_guard/poster.webp",
+    "Track": "assets/replays/gym_guard/track.json"
+  },
+  "hospital": {
+    "TPV": "assets/replays/hospital/tpv.mp4",
+    "Ego": "assets/replays/hospital/ego.mp4",
+    "Poster": "assets/replays/hospital/poster.webp",
+    "Track": "assets/replays/hospital/track.json"
+  },
+  "hotel": {
+    "TPV": "assets/replays/hotel/tpv.mp4",
+    "Ego": "assets/replays/hotel/ego.mp4",
+    "Poster": "assets/replays/hotel/poster.webp",
+    "Track": "assets/replays/hotel/track.json"
+  },
+  "japan_station": {
+    "TPV": "assets/replays/japan_station/tpv.mp4",
+    "Ego": "assets/replays/japan_station/ego.mp4",
+    "Poster": "assets/replays/japan_station/poster.webp",
+    "Track": "assets/replays/japan_station/track.json"
+  },
+  "lake": {
+    "TPV": "assets/replays/lake/tpv.mp4",
+    "Ego": "assets/replays/lake/ego.mp4",
+    "Poster": "assets/replays/lake/poster.webp",
+    "Track": "assets/replays/lake/track.json"
+  },
+  "navdp_base": {
+    "TPV": "assets/replays/navdp_base/tpv.mp4",
+    "Ego": "assets/replays/navdp_base/ego.mp4",
+    "Poster": "assets/replays/navdp_base/poster.webp",
+    "Track": "assets/replays/navdp_base/track.json"
+  },
+  "navdp_guard": {
+    "TPV": "assets/replays/navdp_guard/tpv.mp4",
+    "Ego": "assets/replays/navdp_guard/ego.mp4",
+    "Poster": "assets/replays/navdp_guard/poster.webp",
+    "Track": "assets/replays/navdp_guard/track.json"
+  },
+  "navol_base": {
+    "TPV": "assets/replays/navol_base/tpv.mp4",
+    "Ego": "assets/replays/navol_base/ego.mp4",
+    "Poster": "assets/replays/navol_base/poster.webp",
+    "Track": "assets/replays/navol_base/track.json"
+  },
+  "navol_guard": {
+    "TPV": "assets/replays/navol_guard/tpv.mp4",
+    "Ego": "assets/replays/navol_guard/ego.mp4",
+    "Poster": "assets/replays/navol_guard/poster.webp",
+    "Track": "assets/replays/navol_guard/track.json"
+  },
+  "neighborhood": {
+    "TPV": "assets/replays/neighborhood/tpv.mp4",
+    "Ego": "assets/replays/neighborhood/ego.mp4",
+    "Poster": "assets/replays/neighborhood/poster.webp",
+    "Track": "assets/replays/neighborhood/track.json"
+  },
+  "old_town": {
+    "TPV": "assets/replays/old_town/tpv.mp4",
+    "Ego": "assets/replays/old_town/ego.mp4",
+    "Poster": "assets/replays/old_town/poster.webp",
+    "Track": "assets/replays/old_town/track.json"
+  },
+  "parking": {
+    "TPV": "assets/replays/parking/tpv.mp4",
+    "Ego": "assets/replays/parking/ego.mp4",
+    "Poster": "assets/replays/parking/poster.webp",
+    "Track": "assets/replays/parking/track.json"
+  },
+  "paved": {
+    "TPV": "assets/replays/paved/tpv.mp4",
+    "Ego": "assets/replays/paved/ego.mp4",
+    "Poster": "assets/replays/paved/poster.webp",
+    "Track": "assets/replays/paved/track.json"
+  },
+  "pool": {
+    "TPV": "assets/replays/pool/tpv.mp4",
+    "Ego": "assets/replays/pool/ego.mp4",
+    "Poster": "assets/replays/pool/poster.webp",
+    "Track": "assets/replays/pool/track.json"
+  },
+  "rac1": {
+    "TPV": "assets/replays/rac1/tpv.mp4",
+    "Ego": "assets/replays/rac1/ego.mp4",
+    "Poster": "assets/replays/rac1/poster.webp",
+    "Track": "assets/replays/rac1/track.json"
+  },
+  "rac2": {
+    "TPV": "assets/replays/rac2/tpv.mp4",
+    "Ego": "assets/replays/rac2/ego.mp4",
+    "Poster": "assets/replays/rac2/poster.webp",
+    "Track": "assets/replays/rac2/track.json"
+  },
+  "rooftop_day": {
+    "TPV": "assets/replays/rooftop_day/tpv.mp4",
+    "Ego": "assets/replays/rooftop_day/ego.mp4",
+    "Poster": "assets/replays/rooftop_day/poster.webp",
+    "Track": "assets/replays/rooftop_day/track.json"
+  },
+  "russian_24": {
+    "TPV": "assets/replays/russian_24/tpv.mp4",
+    "Ego": "assets/replays/russian_24/ego.mp4",
+    "Poster": "assets/replays/russian_24/poster.webp",
+    "Track": "assets/replays/russian_24/track.json"
+  },
+  "scifi": {
+    "TPV": "assets/replays/scifi/tpv.mp4",
+    "Ego": "assets/replays/scifi/ego.mp4",
+    "Poster": "assets/replays/scifi/poster.webp",
+    "Track": "assets/replays/scifi/track.json"
+  },
+  "social": {
+    "TPV": "assets/replays/social/tpv.mp4",
+    "Ego": "assets/replays/social/ego.mp4",
+    "Poster": "assets/replays/social/poster.webp",
+    "Track": "assets/replays/social/track.json"
+  },
+  "stop": {
+    "TPV": "assets/replays/stop/tpv.mp4",
+    "Ego": "assets/replays/stop/ego.mp4",
+    "Poster": "assets/replays/stop/poster.webp",
+    "Track": "assets/replays/stop/track.json"
+  },
+  "storage": {
+    "TPV": "assets/replays/storage/tpv.mp4",
+    "Ego": "assets/replays/storage/ego.mp4",
+    "Poster": "assets/replays/storage/poster.webp",
+    "Track": "assets/replays/storage/track.json"
+  },
+  "suburb": {
+    "TPV": "assets/replays/suburb/tpv.mp4",
+    "Ego": "assets/replays/suburb/ego.mp4",
+    "Poster": "assets/replays/suburb/poster.webp",
+    "Track": "assets/replays/suburb/track.json"
+  },
+  "supermarket": {
+    "TPV": "assets/replays/supermarket/tpv.mp4",
+    "Ego": "assets/replays/supermarket/ego.mp4",
+    "Poster": "assets/replays/supermarket/poster.webp",
+    "Track": "assets/replays/supermarket/track.json"
+  },
+  "sync1": {
+    "TPV": "assets/replays/sync1/tpv.mp4",
+    "Ego": "assets/replays/sync1/ego.mp4",
+    "Poster": "assets/replays/sync1/poster.webp",
+    "Track": "assets/replays/sync1/track.json"
+  },
+  "tokyo": {
+    "TPV": "assets/replays/tokyo/tpv.mp4",
+    "Ego": "assets/replays/tokyo/ego.mp4",
+    "Poster": "assets/replays/tokyo/poster.webp",
+    "Track": "assets/replays/tokyo/track.json"
+  },
+  "trail": {
+    "TPV": "assets/replays/trail/tpv.mp4",
+    "Ego": "assets/replays/trail/ego.mp4",
+    "Poster": "assets/replays/trail/poster.webp",
+    "Track": "assets/replays/trail/track.json"
+  },
+  "venice_astra_flux": {
+    "TPV": "assets/replays/venice_astra_flux/tpv.mp4",
+    "Ego": "assets/replays/venice_astra_flux/ego.mp4",
+    "Poster": "assets/replays/venice_astra_flux/poster.webp",
+    "Track": "assets/replays/venice_astra_flux/track.json"
+  },
+  "victorian": {
+    "TPV": "assets/replays/victorian/tpv.mp4",
+    "Ego": "assets/replays/victorian/ego.mp4",
+    "Poster": "assets/replays/victorian/poster.webp",
+    "Track": "assets/replays/victorian/track.json"
+  },
+  "village": {
+    "TPV": "assets/replays/village/tpv.mp4",
+    "Ego": "assets/replays/village/ego.mp4",
+    "Poster": "assets/replays/village/poster.webp",
+    "Track": "assets/replays/village/track.json"
+  },
+  "xnavdp_base": {
+    "TPV": "assets/replays/xnavdp_base/tpv.mp4",
+    "Ego": "assets/replays/xnavdp_base/ego.mp4",
+    "Poster": "assets/replays/xnavdp_base/poster.webp",
+    "Track": "assets/replays/xnavdp_base/track.json"
+  },
+  "xnavdp_guard": {
+    "TPV": "assets/replays/xnavdp_guard/tpv.mp4",
+    "Ego": "assets/replays/xnavdp_guard/ego.mp4",
+    "Poster": "assets/replays/xnavdp_guard/poster.webp",
+    "Track": "assets/replays/xnavdp_guard/track.json"
+  },
+  "yard_day": {
+    "TPV": "assets/replays/yard_day/tpv.mp4",
+    "Ego": "assets/replays/yard_day/ego.mp4",
+    "Poster": "assets/replays/yard_day/poster.webp",
+    "Track": "assets/replays/yard_day/track.json"
+  }
+}

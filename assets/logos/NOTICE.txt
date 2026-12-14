@@ -1,0 +1,43 @@
+OpenAI and Claude glyphs from Simple Icons (CC0).
+Qwen icon from Lobe Icons (@lobehub/icons-static-svg 1.64.0).
+
+MIT License
+
+Copyright (c) 2023 LobeHub
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+Alibaba icon from Lobe Icons (same license as Qwen).
+Game console from the RAC-Nav paper tables. RynnBrain traced from the paper icon.
+Oracle uses a waypoint symbol drawn for the page.
+The following project and institution marks identify work in the leaderboard.
+Marks belong to their respective owners. Sources and adaptations follow.
+sair — https://sairlab.org/img/favicon/sairlab.svg
+eth (ETH monogram) — https://upload.wikimedia.org/wikipedia/commons/9/99/ETH_Z%C3%BCrich_Logo_black.svg
+hkust — https://upload.wikimedia.org/wikipedia/en/8/85/Hong_Kong_University_of_Science_and_Technology_symbol.svg
+tsinghua — https://upload.wikimedia.org/wikipedia/commons/e/ec/Tsinghua_University_Logo.svg
+nyu (torch only) — https://upload.wikimedia.org/wikipedia/en/5/58/NYU_logo.svg
+fudan — https://upload.wikimedia.org/wikipedia/commons/4/44/Fudan_University_Logo.svg
+ucla — https://upload.wikimedia.org/wikipedia/commons/6/6c/University_of_California%2C_Los_Angeles_logo.svg
+pku — https://upload.wikimedia.org/wikipedia/commons/f/f4/Peking_University_seal.svg
+ucsd — https://upload.wikimedia.org/wikipedia/commons/c/c1/Seal_of_the_University_of_California%2C_San_Diego.svg
+sustech (crest from LOGO.ai) — https://www.sustech.edu.cn/zh/school_logo.html
+light — https://www.lightorigins.com/favicon.svg
+metacog (traced) — https://metacognitionai.github.io/NavGPT3/assets/logos/metacognition.png
+shlab (emblem traced in blue) — https://www.shlab.org.cn/static/asset/2025/imgs/logo.webp

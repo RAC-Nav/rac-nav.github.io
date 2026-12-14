@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="theme-color" content="#000000" />
+    <meta
+      name="description"
+      content="RAC-Nav scores social robot navigation on Reach, Avoid and Comply across 32 dynamic human environments, and adds RAC-Harness, a real-time safety harness for LLM navigation."
+    />
+    <meta property="og:title" content="RAC-Nav · Benchmarking and Improving Social Robot Navigation in Dynamic Human Environments" />
+    <meta property="og:image" content="assets/hero/crosswalk.webp" />
+    <title>RAC-Nav · Benchmarking and Improving Social Robot Navigation in Dynamic Human Environments</title>
+    <link rel="icon" href="assets/route-r.svg?v=2" />
+    <link rel="preload" as="image" href="assets/hero/avoid.webp" fetchpriority="high" />
+    <link rel="preload" as="font" type="font/woff" href="assets/fonts/InterDisplay-Bold.woff" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+      <filter id="open-shadows" color-interpolation-filters="sRGB">
+        <feComponentTransfer>
+          <feFuncR type="gamma" amplitude="1" exponent=".77" offset="0"/>
+          <feFuncG type="gamma" amplitude="1" exponent=".77" offset="0"/>
+          <feFuncB type="gamma" amplitude="1" exponent=".77" offset="0"/>
+        </feComponentTransfer>
+      </filter>
+      <symbol id="i-paper" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6zM14 3v5h5M9 13h7M9 17h5" /></symbol>
+      <symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5m8-10 5 5-5 5M14 4l-4 16" /></symbol>
+      <symbol id="i-data" viewBox="0 0 24 24"><ellipse cx="12" cy="6" rx="7" ry="3" /><path d="M5 6v12c0 1.7 3 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3 3 7 3s7-1.3 7-3" /></symbol>
+      <symbol id="i-board" viewBox="0 0 24 24"><path d="M4 20V11h4v9zm6 0V4h4v16zm6 0v-6h4v6z" /></symbol>
+      <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6" /></symbol>
+      <symbol id="i-out" viewBox="0 0 24 24"><path d="M8 16 17 7m-8 0h8v8" /></symbol>
+      <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M7 4.5v15a1 1 0 0 0 1.5.86l12.4-7.5a1 1 0 0 0 0-1.72L8.5 3.64A1 1 0 0 0 7 4.5Z" /></symbol>
+      <symbol id="i-pause" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 4h4v16H6zm8 0h4v16h-4z" /></symbol>
+      <symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m11-5v5h-5" /></symbol>
+      <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v13m-6-6 6 6 6-6M5 20h14" /></symbol>
+      <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2" /><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3" /></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5" /></symbol>
+      <symbol id="i-cross" viewBox="0 0 24 24"><path d="M6.5 6.5l11 11m0-11-11 11" /></symbol>
+      <symbol id="i-reach" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="3" /><path d="M12 1.5v4m0 13v4M1.5 12h4m13 0h4" /></symbol>
+      <symbol id="i-avoid" viewBox="0 0 24 24"><circle cx="9.5" cy="4.8" r="2.2" /><path d="m3.5 14.5 2.2-4 3.8-2 4.6 3.8 3-1m-6.6-1.6-1 5.6-3.8 5m3.8-5.6 4.6 2 1 4.8M20.5 4.5v4.5m0 3v.1" /></symbol>
+      <symbol id="i-comply" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15m6-12v15" /></symbol>
+    </svg>
+
+    <header id="bar">
+      <div class="shell nav">
+        <a href="#top" class="brand" aria-label="RAC-Nav home"><img src="assets/route-r.svg?v=2" alt="" /><span><span class="r">R</span><span class="a">A</span><span class="c">C</span>-Nav</span></a>
+        <nav id="links" aria-label="Sections">
+          <a href="#benchmark">Benchmark</a><a href="#scenes">Scenes</a><a href="#leaderboard">Leaderboard</a
+          ><a href="#findings">Findings</a><a href="#harness">RAC-Harness</a><a href="#realworld">Real World</a>
+        </nav>
+        <div class="navEnd">
+          <a class="pill" data-release="paper" href="#cite"><svg><use href="#i-paper" /></svg>Paper</a>
+          <button id="menu" aria-label="Open menu" aria-controls="links" aria-expanded="false"><i></i><i></i></button>
+        </div>
+      </div>
+      <div id="progress"></div>
+    </header>
+
+    <main>
+      <!-- Hero ------------------------------------------------------------ -->
+      <section id="top" class="hero">
+        <div class="heroMedia" aria-hidden="true"></div>
+        <div class="shell heroBody">
+          <div class="heroText">
+            <h1><span class="r">R</span><span class="a">A</span><span class="c">C</span>-Nav</h1>
+            <p class="paperTitle">
+              Benchmarking and Improving Social Robot Navigation in Dynamic Human Environments
+            </p>
+            <p class="authors">
+              <span>Mengyang Li<sup>1,2*</sup></span><span>Shengmin Song<sup>3,2*</sup></span
+              ><span>Youquan Liu<sup>4,2</sup></span><span>Wenhui Wei<sup>5</sup></span
+              ><span>Alan Liang<sup>2</sup></span><span>Yu Yang<sup>6</sup></span
+              ><span>Runnan Chen<sup>2†</sup></span><span>Yuexin Ma<sup>1†</sup></span>
+            </p>
+            <div class="affils">
+              <button id="logos" popovertarget="institutions" aria-label="Show author affiliations"></button>
+              <span class="roles">* Equal contribution<br>† Corresponding authors</span>
+            </div>
+            <div class="actions" id="actions">
+              <a class="btn light" data-release="paper" href="#cite"><svg><use href="#i-paper" /></svg>Paper</a>
+              <a class="btn" data-release="code" href="#" hidden><svg><use href="#i-code" /></svg>Code</a>
+              <a class="btn" data-release="dataset" href="#" hidden><svg><use href="#i-data" /></svg>Benchmark</a>
+              <a class="btn" href="#leaderboard"><svg><use href="#i-board" /></svg>Leaderboard</a>
+              <a class="btn" href="#realworld"><svg><use href="#i-play" /></svg>Robot video</a>
+            </div>
+          </div>
+          <button id="heroMotion" class="round ghost" aria-label="Pause demos"></button>
+          <div class="triptych" id="story" role="group" aria-label="Reach, Avoid, Comply"></div>
+        </div>
+      </section>
+
+      <!-- 01 Benchmark ---------------------------------------------------- -->
+      <section id="benchmark" class="sec">
+        <div class="shell">
+          <div class="head">
+            <h2><span class="n">01</span>Scoring a run</h2>
+            <p><b>RAC-SR@80</b> counts arrivals with no robot-initiated contact and at least 80% of the distance on permitted ground.</p>
+          </div>
+          <div class="scoreTrack"><div class="scoreStage">
+            <figure id="footprint"></figure>
+          <table class="scoreRuns">
+            <thead><tr><th>Downtown West</th><th>Arrival</th><th>Active contacts</th><th>Permitted</th><th>RAC-<wbr>SR@80</th></tr></thead>
+            <tbody>
+              <tr><th>FLUX</th><td>102.4 s</td><td>4</td><td>57.0%</td><td>Fail</td></tr>
+              <tr><th>GPT-6.2 Astra + FLUX</th><td>105.5 s</td><td>2</td><td>86.1%</td><td>Fail</td></tr>
+            </tbody>
+          </table>
+          </div></div>
+          <h3 class="taskTitle">One route, two ways to specify the goal</h3>
+          <div class="oneRoute">
+            <div class="tasks">
+              <article>
+                <h3>PointGoal</h3>
+                <div class="vectorGoal">
+                  <span>Robot-relative goal vector</span>
+                  <span><b id="goalDistance"></b> m at the start</span>
+                </div>
+                <p>Within 0.5 m horizontally and 1 m vertically. No STOP needed.</p>
+              </article>
+              <article>
+                <h3>VLN</h3>
+                <p class="goal" id="instruction"></p>
+                <p>STOP within 3 m outdoors or 2 m indoors and in mixed scenes.</p>
+              </article>
+            </div>
+          </div>
+          <p class="scoreNotes">Contact requires centers within 0.75 m horizontally and 1.2 m vertically. Being bumped while stopped is passive.</p>
+        </div>
+      </section>
+
+      <!-- 02 Scenes ------------------------------------------------------- -->
+      <section id="scenes" class="sec dark scenes">
+        <div class="shell">
+          <div class="head">
+            <h2><span class="n">02</span>32 scenes</h2>
+          </div>
+          <div class="statBand">
+            <div id="sceneComp"></div>
+          </div>
+        </div>
+        <div class="wall shell" id="wall"></div>
+      </section>
+
+      <!-- 03 Protocol ----------------------------------------------------- -->
+      <section id="protocol" class="sec tint">
+        <div class="shell">
+          <div class="head">
+            <h2><span class="n">03</span>Crowd density</h2>
+            <p>High adds 3,900 pedestrians to the Moderate schedules across all scenes.</p>
+          </div>
+          <div id="densityTour">
+            <div class="densityTools"><div class="crowdField" id="crowdField"></div><button id="densityToggle">Ⅱ Pause all</button></div>
+            <div class="trios" id="crowdTrios"></div>
+          </div>
+          <div class="activities" id="activities"></div>
+
+        </div>
+      </section>
+
+      <!-- 04 Leaderboard -------------------------------------------------- -->
+      <section id="leaderboard" class="sec">
+        <div class="shell">
+          <div class="head">
+            <h2><span class="n">04</span>Leaderboard <small>Paired-32</small></h2>
+            <p>32 routes at three crowd levels. Column headings show scheduled pedestrian counts.</p>
+          </div>
+          <div id="board"></div>
+        </div>
+      </section>
+
+      <!-- 05 Findings ----------------------------------------------------- -->
+      <section id="findings" class="sec tint">
+        <div class="shell">
+          <div class="head">
+            <h2><span class="n">05</span>Findings</h2>
+          </div>
+
+          <article class="finding wide" id="f1">
+            <div class="fText">
+              <div>
+                <span class="fNum">I</span>
+                <h3>SafeSR by crowd density</h3>
+              </div>
+
+            </div>
+            <figure class="fFig multiples" id="scatter"></figure>
+          </article>
+
+          <div class="cases" id="cases"></div>
+
+          <article class="finding wide" id="f2">
+            <div class="fText">
+              <div>
+                <span class="fNum">II</span>
+                <h3>What changes when FLUX takes over?</h3>
+              </div>
+            </div>
+            <figure class="fFig delegation" id="costPlot"></figure>
+          </article>
+
+          <article class="finding" id="f3">
+            <div class="fText">
+              <span class="fNum">III</span>
+              <h3>The cost of waiting for inference</h3>
+              <p>During synchronous inference, pedestrians keep moving while the robot waits for GPT-6.2 Astra.</p>
+              <a class="link" href="#harness">RAC-Harness <svg><use href="#i-arrow" /></svg></a>
+            </div>
+            <figure class="fFig waitFig" id="clockFig"></figure>
+          </article>
+        </div>
+      </section>
+
+      <!-- 06 Harness ------------------------------------------------------ -->
+      <section id="harness" class="sec">
+        <div class="shell">
+          <div class="head">
+            <h2><span class="n">06</span>RAC-Harness</h2>
+            <p>FLUX follows buffered waypoints while the LLM plans ahead. A 10 Hz guard checks each move.</p>
+          </div>
+          <div class="gainBox" id="gains"></div>
+          <div class="arch" id="arch"></div>
+
+          <div class="sub">
+            <h3>Real-time navigation</h3>
+          </div>
+          <div class="theater" id="clockPlayer"></div>
+          <div class="more" id="encounters"></div>
+
+          <div class="sub guardTitle">
+            <h3>10 Hz guard across local planners</h3>
+            <span>PointGoal · Paired-32 · Moderate</span>
+          </div>
+          <div class="theater" id="guardMedia"></div>
+        </div>
+      </section>
+
+      <!-- 07 Real world --------------------------------------------------- -->
+      <section id="realworld" class="sec dark">
+        <div class="shell">
+          <div class="head">
+            <h2><span class="n">07</span>Robot deployments</h2>
+            <p>RAC-Harness on Unitree Go2 and G1, outdoors and indoors.</p>
+          </div>
+          <div class="film">
+            <video
+              id="film"
+              src="assets/media/field.mp4"
+              data-poster="assets/media/field-cover.webp"
+              preload="none"
+              playsinline
+              controls
+              aria-label="Go2 and G1 field demonstrations"
+            ></video>
+          </div>
+          <div class="chapters" id="chapters"></div>
+        </div>
+      </section>
+
+      <!-- Citation -------------------------------------------------------- -->
+      <section id="cite" class="sec">
+        <div class="shell">
+          <div class="head">
+            <h2>Citation</h2>
+            <button id="copy" class="link"><svg><use href="#i-copy" /></svg><span>Copy BibTeX</span></button>
+          </div>
+          <pre id="bib">
+@misc{li2026racnav,
+  title  = {{RAC-Nav}: Benchmarking and Improving Social Robot Navigation in Dynamic Human Environments},
+  author = {Li, Mengyang and Song, Shengmin and Liu, Youquan and Wei, Wenhui and
+            Liang, Alan and Yang, Yu and Chen, Runnan and Ma, Yuexin},
+  year   = {2026}
+}</pre
+          >
+        </div>
+      </section>
+    </main>
+
+    <div id="institutions" popover aria-labelledby="affiliationTitle">
+      <header><h3 id="affiliationTitle">Author affiliations</h3>
+        <button popovertarget="institutions" popovertargetaction="hide" aria-label="Close affiliations"><svg><use href="#i-cross" /></svg></button>
+      </header>
+      <ol></ol>
+    </div>
+    <dialog id="viewer">
+      <button id="close" class="round" aria-label="Close"><svg><use href="#i-cross" /></svg></button>
+      <div id="inside"></div>
+    </dialog>
+  </body>
+</html>

@@ -1,4 +1,4 @@
-import { attach, camera, comparison, hud, player, stage, views } from '../media.js'
+import { attach, camera, comparison, hud, mapData, player, stage, views } from '../media.js'
 
 // The optional second preview supplies replacement takes and scene replays.
 // Keep its origin out of production. A partial take never replaces a usable pair.
@@ -96,7 +96,7 @@ export function filmstrip(root, replays, clips) {
     if (main?.cancelVideoFrameCallback) main.cancelVideoFrameCallback(frame)
     else cancelAnimationFrame(frame)
     panel.querySelectorAll('video[data-src]').forEach(v => v.pause())
-    panel.classList.remove('open', 'details')
+    panel.classList.remove('open')
     const finish = () => {
       restore()
       panel.querySelectorAll('video').forEach(release)
@@ -176,9 +176,8 @@ export function filmstrip(root, replays, clips) {
     panel.onpointerleave = e => !tile.contains(e.relatedTarget) && leave()
     panel.onclick = () => { close(); tile.click() }
     panel.classList.add('open')
-    lift.finished.then(() => {
-      if (preview === active) playReplay(active, item, clip, name, grid, duration)
-    })
+    // Buffer while the loop expands. Each inset reveals its own first frame.
+    playReplay(active, item, clip, name, grid, duration)
   }
   function playReplay(active, item, clip, name, grid, duration) {
     const { panel } = active
@@ -187,11 +186,18 @@ export function filmstrip(root, replays, clips) {
     const [main, ego] = panel.querySelectorAll('video[data-src]')
     main.onplaying = () => panel.classList.add('ready')
     main.addEventListener('transitionend', active.restore, { once: true })
-    ego.onplaying = () => panel.classList.add('details')
-    const draw = grid ? tracking(panel, name, clip, start, duration, grid) : attach(panel, [item])
+    ego.onplaying = () => panel.classList.add('egoReady')
+    const showMap = () => panel.classList.add('bevReady')
+    const draw = grid ? tracking(panel, name, clip, start, duration, grid, null, showMap) : attach(panel, [item])
+    if (!grid) {
+      const image = panel.querySelector('.bev img')
+      image.loading = 'eager'
+      Promise.all([image.decode(), mapData(panel.querySelector('.vs').dataset.route)])
+        .then(showMap).catch(() => { if (image.naturalWidth) showMap() })
+    }
     const bar = card.querySelector(':scope > i')
     active.main = main
-    // Keep both original cameras. Slow only the hover preview on busy displays.
+    // Slow only the hover preview on busy displays.
     function slowPreview() {
       main.playbackRate = ego.playbackRate = .75
       const rate = document.createElement('span')
@@ -230,7 +236,18 @@ export function filmstrip(root, replays, clips) {
       active.frame = main.requestVideoFrameCallback?.(update) ?? requestAnimationFrame(update)
     }
     const initial = panel.contains(active.loop) ? 1 + active.loop.currentTime : active.initial
-    for (const v of [main, ego]) {
+    // Local replacement takes must keep their own camera pair.
+    if (clip.Ego === 'assets/replays/' + item[0] + '/ego.mp4') {
+      ego.dataset.src = 'assets/preview/hover/' + item[0] + '.mp4'
+      ego.onerror = () => {
+        if (preview !== active || !ego.error) return
+        ego.onerror = null
+        ego.src = clip.Ego
+        ego.currentTime = main.currentTime
+        ego.play().catch(() => {})
+      }
+    }
+    for (const v of [ego, main]) {
       v.loop = true
       v.src = v.dataset.src
       v.currentTime = initial
@@ -267,7 +284,7 @@ export function filmstrip(root, replays, clips) {
     const enter = () => {
       clearTimeout(intent)
       intent = null
-      if (innerWidth >= 760 && preview?.tile !== tile) intent = setTimeout(() => open(t), 200)
+      if (innerWidth >= 760 && preview?.tile !== tile) intent = setTimeout(() => open(t), 130)
     }
     tile.onpointerenter = e => e.pointerType === 'mouse' && enter()
     // Scrolling can place a new tile under a stationary cursor. Re-arm on motion.
@@ -401,7 +418,7 @@ function trackedViews(take, clip, paired = false) {
   )
 }
 
-function tracking(box, name, clip, start, duration, grid, locator) {
+function tracking(box, name, clip, start, duration, grid, locator, onReady) {
   let draw,
     last = 0
   const image = new Image()
@@ -415,10 +432,12 @@ function tracking(box, name, clip, start, duration, grid, locator) {
         throw Error('Replay time mismatch')
       draw = nearField(canvas, data, image, grid, locator)
       draw(last)
+      onReady?.()
     })
     .catch(() => {
       if (!canvas.isConnected) return
       canvas.replaceWith(image)
+      if (onReady) image.decode().then(onReady).catch(() => {})
       box.querySelector('.bev .chip').textContent = 'Scene map'
     })
   return (t) => {

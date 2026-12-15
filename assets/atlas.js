@@ -19,7 +19,7 @@ export function sceneStats(root, scenes) {
     return { name, color, values: [area, group.length, sum('routes'), sum('length') / 1000] }
   })
   const totals = rows[0].values.map((_, i) => rows.reduce((n, row) => n + row.values[i], 0))
-  const metrics = ['🗺️ Area (m²)','🏙️ Scenes','📍 Routes','📏 Total (km)']
+  const metrics = ['Area (m²)','Scenes','Routes','Length (km)']
   function cells(values) {
     return values.map((v,k)=>`<div><small>${metrics[k]}</small>${fmt(v,k===3?1:0)}<i style="--share:${100*v/totals[k]}%"></i></div>`).join('')
   }
@@ -130,7 +130,7 @@ export function activities(root, data) {
     seated_rest: 'Sitting',
   }
   const emoji = {companion_walk:'👫',stop_resume:'⏯️',independent_flow:'🚶',conversation:'💬',phone:'📱',reading:'📖',activity_then_leave:'🗣️',rendezvous_walk_split:'🤝',standing_wait:'🧍',drinking:'☕',photo:'📷',object_interaction:'🛍️',seated_rest:'🪑'}
-  const format = (n) => n.toLocaleString('en-US')
+  const format = new Intl.NumberFormat('en-US').format
   const rows = Object.entries(data).map(([key, counts]) => {
     const [group, id] = key.split(':')
     return { group, id, ...counts }
@@ -139,7 +139,8 @@ export function activities(root, data) {
   const all = rows.reduce((n, r) => n + r.high, 0)
   const share = categories.map(([g]) => rows.filter((r) => r.group === g).reduce((n, r) => n + r.high, 0) / all)
   root.innerHTML =
-    '<header class="behHead"><h3>Pedestrian behavior</h3><span><i class="baseKey"></i> Moderate &nbsp; <i class="addedKey"></i> Added at High · 7,800 total</span></header><div class="behGroups">' +
+    `<header class="behHead"><h3>Pedestrian behavior</h3>
+      <span class="behKey"><i class="baseKey"></i>Moderate<i class="addedKey"></i>Added at High</span></header><div class="behGroups">` +
     categories
       .map(([group, name, examples], i) => {
         const subset = rows.filter((r) => r.group === group).sort((a, b) => b.high - a.high)
@@ -150,17 +151,19 @@ export function activities(root, data) {
               `<div class="beh"><span><span aria-hidden="true">${emoji[r.id]}</span> ${labels[r.id]}</span><i style="--m:${100*r.moderate/max}%;--h:${100*r.high/max}%"></i><span>${format(r.moderate)}</span><span>${format(r.high)}</span></div>`,
           )
           .join('')
-        return `<article class="${group}"><h4><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="16"/><circle cx="20" cy="20" r="16" pathLength="100" stroke-dasharray="${share[i]*100} 100"/></svg>${name} <span>${fmt(Math.round(share[i]*all))} · ${(share[i]*100).toFixed(1)}%</span></h4>
+        return `<article class="${group}"><h4 style="--share:${share[i]*100}%">${name}<span>${fmt(Math.round(share[i]*all))} <b>${(share[i]*100).toFixed(1)}%</b></span></h4>
           <div class="behaviorPhotos">${photos}</div>
           <div class="behData"><div class="beh legend"><span>Behavior</span><i></i><span>Moderate</span><span>High</span></div>${tiles}</div></article>`
       })
       .join('') +
     '</div>'
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const finish = new Map()
   const observer = new IntersectionObserver(entries => {
     for (const e of entries) {
+      const complete = finish.get(e.target)
+      if (complete) { complete(); continue }
       if (!e.isIntersecting) continue
-      observer.unobserve(e.target)
       const bars = [...e.target.querySelectorAll('.beh:not(.legend)')].map(row => {
         const [base,total] = row.querySelectorAll(':scope > span:not(:first-child)')
         return {row,base,total,m:Number(base.textContent.replace(',', '')),h:Number(total.textContent.replace(',', ''))}
@@ -168,6 +171,12 @@ export function activities(root, data) {
       const start = performance.now()
       e.target.closest('article').classList.add('counting')
       const ease = t => 1-(1-Math.min(1,Math.max(0,t)))**3
+      let raf
+      const end = start + 1500 + bars.length * 55
+      finish.set(e.target, () => {
+        cancelAnimationFrame(raf)
+        grow(end)
+      })
       function grow(now) {
         bars.forEach(({row,base,total,m,h},j) => {
           const t = now-start-j*55
@@ -177,9 +186,13 @@ export function activities(root, data) {
           base.textContent = format(Math.round(m*first))
           total.textContent = format(Math.round(m*first+(h-m)*extra))
         })
-        if (now-start<1500+bars.length*55) requestAnimationFrame(grow)
+        if (now < end) raf = requestAnimationFrame(grow)
+        else {
+          observer.unobserve(e.target)
+          finish.delete(e.target)
+        }
       }
-      requestAnimationFrame(grow)
+      raf = requestAnimationFrame(grow)
     }
   })
   root.querySelectorAll('.behData').forEach(el => observer.observe(el))
@@ -191,7 +204,7 @@ export function footprint(root, model, reduce, run) {
   root.innerHTML = `
     <figcaption>
       <div class="scoreSteps" role="group" aria-label="Scoring steps">
-        <button>🎯 Reach</button><button>🛡️ Avoid</button><button>🛣️ Comply</button>
+        ${['reach','avoid','comply'].map(k => `<button class="${k}"><svg aria-hidden="true"><use href="#i-${k}"/></svg>${k[0].toUpperCase() + k.slice(1)}</button>`).join('')}
       </div>
       <div class="traceKey">
         <span><i></i>FLUX</span>
@@ -201,21 +214,29 @@ export function footprint(root, model, reduce, run) {
     <div class="scrim"><div class="scoreMap">
       <img src="assets/hero/fountain.webp" loading="lazy" alt="Two runs through the same park in Downtown West. FLUX takes a shortcut over the lawn. The delegated route follows more of the walkway.">
       <svg class="paths" viewBox="0 0 1920 640" aria-hidden="true">
-        <g fill="none" stroke="white" stroke-width="17" stroke-linejoin="round" stroke-linecap="round">
-          <path d="${flux}"/><path d="${astra}"/>
-          <path stroke="#d85427" stroke-width="10" d="${flux}"/>
-          <path stroke="#1857bc" stroke-width="10" d="${astra}"/>
+        <g fill="none" stroke-linejoin="round" stroke-linecap="round">
+          <path stroke="var(--flux-route)" d="${flux}"/>
+          <path stroke="var(--astra-route)" d="${astra}"/>
         </g>
-        <circle class="position" r="16" fill="#d85427" stroke="white" stroke-width="6"/>
-        <circle cx="${start[0]}" cy="${start[1]}" r="17" fill="#132539" stroke="white" stroke-width="7"/>
-        <path transform="translate(${goal.join(' ')})" d="M0 -28L7 -9L27 -9L11 4L17 23L0 12L-17 23L-11 4L-27 -9L-7 -9Z" fill="white" stroke="#132539" stroke-width="6" stroke-linejoin="round"/>
+        <circle class="position" r="15" fill="var(--flux-route)" stroke="white" stroke-width="4"/>
+        <g transform="translate(${start.join(' ')})"><g class="routeMarker">
+          <title>Start</title>
+          <circle r="29" fill="#fff"/>
+          <circle r="23" fill="#24465e"/>
+          <path fill="white" stroke="none" d="M-16 0L12 -12L6 0L12 12Z"/>
+        </g></g>
+        <g transform="translate(${goal.join(' ')})"><g class="routeMarker">
+          <title>Goal</title>
+          <path fill="#24465e" stroke="white" stroke-width="5" d="M0 0Q-30 -28 -30 -46A30 30 0 1 1 30 -46Q30 -28 0 0Z"/>
+          <path fill="white" stroke="none" d="M-11 -30V-61H-8V-59H14L8 -51L14 -43H-8V-30Z"/>
+        </g></g>
       </svg>
 
     </div></div>`
   const stage = root.closest('.scoreStage')
   const scrim = root.querySelector('.scrim')
   const steps = [...root.querySelectorAll('.scoreSteps button')]
-  const paths = root.querySelectorAll('.paths > g > path')
+  const paths = root.querySelectorAll('.paths > g:first-child > path')
   const chapters = [
     ['avoid', 6, 1, 'First contact at 8.6 s', 'FLUX initiates four contacts. Astra + FLUX initiates two.'],
     ['comply', 85, 2, 'Shortcut across the lawn', 'Only Astra + FLUX clears the 80% threshold.'],
@@ -250,7 +271,7 @@ export function footprint(root, model, reduce, run) {
     stage.dataset.step = step
     steps.forEach((b,j) => b.setAttribute('aria-pressed',j===step))
     label.textContent = chapter?.[3] ?? (done ? 'Neither run qualifies' : 'Downtown West')
-    caption.textContent = chapter?.[4] ?? (done ? 'Both arrive, but both initiate contact.' : 'Two runs from the same start to the same goal.')
+    caption.textContent = chapter?.[4] ?? (done ? 'Both arrive, but both initiate contact.' : '')
     time.textContent = chapter ? 'FLUX · '+chapter[1].toFixed(1)+' s' : ''
     paths.forEach(path=>path.style.strokeDasharray='none')
     scrim.classList.remove('playing')
@@ -313,7 +334,7 @@ export function footprint(root, model, reduce, run) {
     const finished = index < 0 && done
     scrim.classList.toggle('summary', finished || (index < 0 && paused && !elapsed))
     control.textContent = finished ? '↻ Replay' : paused ? '▶ Play' : 'Ⅱ Pause'
-    const active = visible && !document.hidden && !paused && !finished
+    const active = visible && !document.hidden && !document.querySelector('dialog[open]') && !paused && !finished
     if (active) {
       if (!closing && scrim.classList.contains('playing')) videos[index].play().catch(()=>{})
       raf = requestAnimationFrame(tick)
@@ -333,6 +354,7 @@ export function footprint(root, model, reduce, run) {
     sync()
   },{threshold:.55}).observe(scrim)
   document.addEventListener('visibilitychange',sync)
+  new MutationObserver(sync).observe(document.querySelector('dialog'),{attributes:true,attributeFilter:['open']})
 }
 
 // The counts are totals across the benchmark, not people in one frame.

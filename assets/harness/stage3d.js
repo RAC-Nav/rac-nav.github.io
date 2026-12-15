@@ -350,6 +350,83 @@ const captions = [
   ['Two ways through', 'Reselect a clear proposal, or search for a turning arc when all 16 conflict.'],
 ]
 
+// Top view of the same robot-frame samples used by the perspective camera.
+function planInset(rec) {
+  const project = ([f,l]) => [80-15*l,106-15*f]
+  const path = (points,cls) => `<polyline class="${cls}" points="80,106 ${points.map(project).join(' ')}"/>`
+  return `<svg class="planInset" viewBox="0 0 160 120" role="img" aria-label="Overhead view of FLUX proposals and guard decision">
+    <g class="rangeRings">${[1,2,3,4,5,6].map(r=>`<circle cx="80" cy="106" r="${15*r}"/>`).join('')}</g>
+    <path d="M80 0V120 M0 106H160" stroke="#abdbff38"/>
+    ${rec.paths.map(p=>path(p,'candidate')).join('')}
+    ${path(rec.native,'nativePath')}${path(rec.selected,'chosenPath')}
+    ${rec.people.map(p=>{
+      const [x,y]=project(p)
+      return `<g transform="translate(${x} ${y})"><circle class="margin" r="12.75"/><circle r="3" fill="#e3f3ff"/></g>`
+    }).join('')}
+    <circle cx="80" cy="106" r="4" fill="#52e6bc" stroke="white"/>
+    <rect x="4" y="4" width="39" height="32" rx="5" stroke="none" fill="#0e2337"/>
+    <path d="M11 25v4h15v-4" fill="none" stroke="#e4f2ff" stroke-width="1.5"/>
+    <text x="9" y="20" fill="white" stroke="none" font-size="15" font-weight="500">1 m</text>
+  </svg>`
+}
+
+export function createStage(canvas, ticks) {
+  const ctx = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' })
+  if (!ctx) return null
+  const renderer = new THREE.WebGLRenderer({ canvas, context: ctx })
+  renderer.setClearColor(0x102133, 1)
+  renderer.setScissorTest(true)
+  const worlds = cases.map(([key]) => worldFor(ticks[key]))
+  return {
+    resize({w,h,ratio}) {
+      renderer.setPixelRatio(ratio)
+      renderer.setSize(w,h,false)
+    },
+    draw(t, ch, u, {bounds,h:height}) {
+      bounds.forEach(({x,y,w,h}, i) => {
+        const viewport = [x, height - y - h, w, h]
+        renderer.setViewport(...viewport)
+        renderer.setScissor(...viewport)
+        const {scene, camera} = worlds[i](t, ch, u, w / h)
+        renderer.render(scene, camera)
+      })
+    }
+  }
+}
+
+// Send only the newest pose when the renderer finishes its previous frame.
+// This bounds work even when a slow device is still compiling shaders.
+function threadedStage(canvas, ticks) {
+  const worker = new Worker(new URL('./stage-worker.js', import.meta.url), {type:'module'})
+  return new Promise((resolve, reject) => {
+    let busy = false, pending, size
+    function send() {
+      if (busy || !pending) return
+      busy = true
+      worker.postMessage({pose:pending, size})
+      pending = size = null
+    }
+    worker.onerror = e => {
+      worker.terminate()
+      reject(e)
+    }
+    worker.onmessage = ({data}) => {
+      if (data === 'ready') resolve({
+        resize(next) { size = next },
+        draw(...pose) { pending = pose; send() },
+      })
+      else { busy = false; send() }
+    }
+    try {
+      const surface = canvas.transferControlToOffscreen()
+      worker.postMessage({surface, ticks}, [surface])
+    } catch (error) {
+      worker.terminate()
+      reject(error)
+    }
+  })
+}
+
 export async function harness3d(root, reduce) {
   const ticks = await fetch('assets/harness/ticks.json').then(r => r.json())
   root.classList.add('lab3d')
@@ -367,6 +444,7 @@ export async function harness3d(root, reduce) {
         <div class="sensors"><img src="assets/harness/${key}_lo.webp" alt="Third person"><div>
         <img src="assets/harness/${key}_ego.webp" alt="Onboard camera">
         ${rec.boxes.map(([x,y,r,b]) => '<i style="left:'+x/19.2+'%;top:'+y/10.8+'%;width:'+(r-x)/19.2+'%;height:'+(b-y)/10.8+'%"></i>').join('')}</div></div>
+        ${planInset(rec)}
         <div class="result"><strong>${rec.state}</strong><span>${rec.state === 'DWA' ? 'Dynamic window arc' : 'Alternative FLUX path'}</span></div>
       </article>`
     }).join('')}</div>
@@ -378,45 +456,45 @@ export async function harness3d(root, reduce) {
       <div class="chapters3">${CH.map(([n]) => '<button><i></i><span>'+n+'</span></button>').join('')}</div>
     </div>`
   const $ = s => root.querySelector(s)
-  const canvas = $('.gl')
+  let canvas = $('.gl')
   const panels = [...root.querySelectorAll('.twin article')]
   const buttons = [...root.querySelectorAll('.chapters3 button')]
-  const ctx = canvas.getContext('webgl2', { antialias: true, alpha: true, powerPreference: 'high-performance' })
-  let renderer, paint, bounds = [], height
-  if (ctx) {
-    renderer = new THREE.WebGLRenderer({ canvas, context: ctx })
-    renderer.setClearColor(0x102133, 1)
-    renderer.setScissorTest(true)
-    const worlds = cases.map(([key]) => worldFor(ticks[key]))
-    paint = (t, ch, u) => {
-      bounds.forEach(({x,y,w,h}, i) => {
-        const viewport = [x, height - y - h, w, h]
-        renderer.setViewport(...viewport)
-        renderer.setScissor(...viewport)
-        const {scene, camera} = worlds[i](t, ch, u, w / h)
-        renderer.render(scene, camera)
-      })
+  let stage, layout
+  if (canvas.transferControlToOffscreen && window.Worker) {
+    try {
+      stage = await threadedStage(canvas, ticks)
+    } catch {
+      // A transferred canvas cannot acquire another context.
+      const replacement = canvas.cloneNode(false)
+      canvas.replaceWith(replacement)
+      canvas = replacement
     }
-  } else {
+  }
+  stage ??= createStage(canvas, ticks)
+  if (!stage) {
     const { drawWorld } = await import('./stage.js')
     const g = canvas.getContext('2d')
-    paint = (t, ch, u) => {
-      g.clearRect(0,0,canvas.width,canvas.height)
-      bounds.forEach(({x,y,w,h}, i) => {
-        const scale = Math.min(w/800, h/490)
-        g.save()
-        g.beginPath()
-        g.rect(x,y,w,h)
-        g.clip()
-        g.translate(x+w/2, y+h/2)
-        g.scale(scale,scale)
-        g.translate(-400,-245)
-        drawWorld(g, ticks[cases[i][0]], [0,1,1.6,2,3][ch] + [1,.6,.4,1,1][ch]*u, 0, 0)
-        g.restore()
-      })
+    stage = {
+      resize({w,h}) { canvas.width = w; canvas.height = h },
+      draw(t, ch, u, {bounds}) {
+        g.clearRect(0,0,canvas.width,canvas.height)
+        bounds.forEach(({x,y,w,h}, i) => {
+          const scale = Math.min(w/800, h/490)
+          g.save()
+          g.beginPath()
+          g.rect(x,y,w,h)
+          g.clip()
+          g.translate(x+w/2, y+h/2)
+          g.scale(scale,scale)
+          g.translate(-400,-245)
+          drawWorld(g, ticks[cases[i][0]], [0,1,1.6,2,3][ch] + [1,.6,.4,1,1][ch]*u, 0, 0)
+          g.restore()
+        })
+      }
     }
   }
 
+  const buffer = [...root.querySelectorAll('.buffer span')]
   let t = reduce ? TOTAL - .25 : 0, playing = !reduce, visible = false, raf, last
   let quality = 1, slow = 0
   function render() {
@@ -430,21 +508,21 @@ export async function harness3d(root, reduce) {
       buttons.forEach((b,i) => b.setAttribute('aria-current', i === ch))
     }
     buttons[ch].style.setProperty('--p', u)
-    root.querySelectorAll('.buffer span').forEach((node,i) => node.classList.toggle('filled', t > START[1]+.7+i*.78))
-    paint(t,ch,u)
+    buffer.forEach((node,i) => node.classList.toggle('filled', t > START[1]+.7+i*.78))
+    if (layout) stage.draw(t,ch,u,layout)
   }
   function frame(now) {
     raf = requestAnimationFrame(frame)
     if (last) {
       const dt = now - last
-      t = (t + Math.min(.12, dt / 1000)) % TOTAL
+      t = (t + Math.min(.15, 1.4 * dt / 1000)) % TOTAL
       // Step down once after a sustained run of slow frames (< 40 fps).
       slow = dt > 25 ? slow + 1 : Math.max(0, slow - 1)
-      if (slow > 45 && quality > 0.6 && renderer) {
+      if (slow > 45 && quality > 0.6 && layout) {
         quality = 0.6
         slow = 0
-        renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * quality)
-        renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
+        layout.ratio = Math.min(devicePixelRatio, 2) * quality
+        stage.resize(layout)
       }
     }
     last = now
@@ -469,21 +547,12 @@ export async function harness3d(root, reduce) {
   new ResizeObserver(() => {
     const w = canvas.clientWidth, h = canvas.clientHeight
     if (!w || !h) return
-    height = h
-    bounds = panels.map(p => ({x:p.offsetLeft, y:p.offsetTop, w:p.offsetWidth, h:p.offsetHeight}))
-    if (renderer) {
-      // Render at the screen's own density (up to 2x). The scene is a few
-      // thousand triangles, so fill rate is the only cost; frame() lowers
-      // the density only if frames actually run slow.
-      renderer.setPixelRatio(Math.min(devicePixelRatio, 2) * quality)
-      renderer.setSize(w, h, false)
-    } else {
-      canvas.width = w
-      canvas.height = h
-    }
+    const bounds = panels.map(p => ({x:p.offsetLeft, y:p.offsetTop, w:p.offsetWidth, h:p.offsetHeight}))
+    layout = {w,h,bounds,ratio:Math.min(devicePixelRatio, 2) * quality}
+    stage.resize(layout)
     render()
   }).observe($('.twin'))
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; run() }).observe(root)
+  new IntersectionObserver(([e]) => { visible = e.intersectionRatio > 0; run() },{rootMargin:'-60px 0px 0px'}).observe(canvas)
   document.addEventListener('visibilitychange', run)
   new MutationObserver(run).observe(document.querySelector('dialog'), { attributes:true, attributeFilter:['open'] })
 }

@@ -50,7 +50,7 @@ export function filmstrip(root, replays, clips) {
   const dialog = document.querySelector('dialog')
   const film = document.querySelector('#film')
   const tiles = new Map()
-  let preview, intent
+  let preview, intent, slowUntil = 0
   const available = () => !document.hidden && !dialog.open && film.paused
   const automatic = () => available() && !quiet.matches && !navigator.connection?.saveData
   function release(video) {
@@ -58,76 +58,199 @@ export function filmstrip(root, replays, clips) {
     video.removeAttribute('src')
     video.load()
   }
+  // Stagger decoder startup when a whole shelf enters at once. Pause
+  // departing tiles immediately and recheck visibility before each batch.
+  let batch = 0
   function schedule() {
+    cancelAnimationFrame(batch)
     const play = automatic()
+    const pending = []
     for (const t of tiles.values()) {
       if (!play || !t.visible) {
-        t.video.pause()
-      } else if (t.video.paused) {
+        if (!t.video.paused) t.video.pause()
+      } else if (t.video.paused) pending.push(t)
+    }
+    pending.sort((a, b) => b.area - a.area)
+    function start() {
+      if (!automatic()) return
+      for (const t of pending.splice(0, 4)) {
+        if (!t.visible) continue
         if (!t.video.src) t.video.src = 'assets/loops/' + t.take.id + '.mp4'
         t.video.play().catch(() => {})
       }
+      if (pending.length) batch = requestAnimationFrame(start)
     }
+    if (pending.length) batch = requestAnimationFrame(start)
   }
-  function close() {
-    clearTimeout(intent)
-    intent = null
+  let leaving
+  // A pending hover on another tile survives the card leaving.
+  function close(keep) {
+    clearTimeout(leaving)
+    if (keep !== true) {
+      clearTimeout(intent)
+      intent = null
+    }
     if (!preview) return
-    const { panel, frame, tile } = preview
+    const { panel, frame, main, lift, crop, restore } = preview
     preview = null
-    cancelAnimationFrame(frame)
-    tile.classList.remove('expanded')
-    panel?.querySelectorAll('video').forEach(release)
-    panel?.remove()
-    schedule()
+    if (main?.cancelVideoFrameCallback) main.cancelVideoFrameCallback(frame)
+    else cancelAnimationFrame(frame)
+    panel.querySelectorAll('video[data-src]').forEach(v => v.pause())
+    panel.classList.remove('open', 'details')
+    const finish = () => {
+      restore()
+      panel.querySelectorAll('video').forEach(release)
+      panel.remove()
+    }
+    if (!lift.currentTime || quiet.matches || document.hidden || dialog.open) return finish()
+    // Reverse from the current frame, even if the pointer left mid-flight.
+    for (const motion of [lift, crop]) {
+      motion.updatePlaybackRate(-1.6)
+      motion.play()
+    }
+    panel.animate([{opacity:1}, {opacity:0}], {
+      duration: Math.max(1, lift.currentTime / 1.6), easing:'ease-in', fill:'forwards',
+    })
+    lift.finished.then(finish, finish)
   }
+  // The replay card floats above the wall and grows out of the tile, so the
+  // rows never reflow under the cursor.
   function open(t) {
     close()
-    if (!available() || innerWidth < 760) return
+    if (!automatic() || innerWidth < 760 || innerHeight < 320) return
     const { tile, clip, take } = t
-    tile.classList.add('expanded')
-    const active = preview = { tile }
     if (!clip?.TPV || !clip.Ego || (take.grid && !clip.Track)) return
     const { id, label, start, duration, grid, task } = take
     const name = tile.dataset.map
-    const panel = document.createElement('span')
+    const panel = document.createElement('div')
     panel.className = 'peek'
     panel.setAttribute('aria-hidden', 'true')
     const item = [id, label, start, take.still]
-    panel.innerHTML = '<span class="peekHead"><strong>' + tile.querySelector('b').firstChild.textContent +
-      '</strong><span>' + task + '</span><span>' + tile.querySelector('small').textContent + '</span>↗</span>' +
-      (grid ? trackedViews(take, clip) : views(clips, item)) + '<i></i>'
-    tile.append(panel)
-    active.panel = panel
-    const [main, ego] = panel.querySelectorAll('video')
-    main.onloadeddata = () => panel.classList.add('ready')
+    panel.innerHTML = '<div class="peekCard">' + (grid ? trackedViews(take, clip) : views(clips, item)) +
+      '<span class="peekHead"><strong>' + tile.querySelector('b').firstChild.textContent.trim() +
+      '</strong><span><em>' + task + '</em>' + tile.querySelector('small').textContent + '</span></span><i></i></div>'
+    const card = panel.firstElementChild
+    const box = root.getBoundingClientRect(), r = tile.getBoundingClientRect()
+    const edge = tile.parentElement.getBoundingClientRect()
+    const W = Math.min(660, edge.width, (innerHeight - 88) * 16 / 9), H = Math.round((W * 9) / 16)
+    const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v))
+    const left = clamp(r.left + r.width / 2 - W / 2, edge.left, edge.right - W)
+    const top = clamp(r.top + r.height / 2 - H / 2, 76, Math.max(76, innerHeight - H - 12))
+    const dx = r.left + r.width / 2 - left - W / 2
+    const dy = r.top + r.height / 2 - top - H / 2
+    const sx = r.width / W, sy = r.height / H
+    Object.assign(panel.style, { left: left - box.left + 'px', top: top - box.top + 'px', width: W + 'px', height: H + 'px' })
+    panel.style.setProperty('--hue', getComputedStyle(tile).getPropertyValue('--hue'))
+    // Start on the actual loop frame. Scale the crop inversely so that a
+    // portrait tile can open into a widescreen replay without stretching it.
+    const camera = card.querySelector('.tpv')
+    root.append(panel)
+    const loop = t.video
+    const initial = 1 + loop.currentTime
+    // A state-preserving move keeps the loop playing while HD buffers.
+    if (camera.moveBefore && loop.readyState >= 2) {
+      camera.moveBefore(loop, camera.firstChild)
+    } else {
+      const still = document.createElement('canvas')
+      still.width = 480
+      still.height = 270
+      const source = loop.readyState >= 2 ? loop : tile.querySelector('img')
+      if (source === loop || source.naturalWidth)
+        still.getContext('2d').drawImage(source, 0, 0, still.width, still.height)
+      camera.prepend(still)
+    }
+    function restore() {
+      if (loop.parentNode === camera) tile.moveBefore(loop, null)
+    }
+    const timing = { duration: 460, easing: 'cubic-bezier(.22,.75,.22,1)', fill: 'both' }
+    const lift = panel.animate([
+      { transform: `translate3d(${dx}px,${dy}px,0) scale(${sx},${sy})` },
+      { transform: 'translate3d(0,0,0) scale(1,1)' },
+    ], timing)
+    const crop = camera.animate(Array.from({length: 17}, (_, i) => {
+      const x = sx + (1 - sx) * i / 16, y = sy + (1 - sy) * i / 16
+      return { transform: `scale(${Math.max(x,y)/x},${Math.max(x,y)/y})` }
+    }), timing)
+    const active = preview = { tile, panel, lift, crop, restore, loop, initial }
+    panel.onpointerenter = () => clearTimeout(leaving)
+    panel.onpointerleave = e => !tile.contains(e.relatedTarget) && leave()
+    panel.onclick = () => { close(); tile.click() }
+    panel.classList.add('open')
+    lift.finished.then(() => {
+      if (preview === active) playReplay(active, item, clip, name, grid, duration)
+    })
+  }
+  function playReplay(active, item, clip, name, grid, duration) {
+    const { panel } = active
+    const card = panel.firstElementChild
+    const start = item[2]
+    const [main, ego] = panel.querySelectorAll('video[data-src]')
+    main.onplaying = () => panel.classList.add('ready')
+    main.addEventListener('transitionend', active.restore, { once: true })
+    ego.onplaying = () => panel.classList.add('details')
     const draw = grid ? tracking(panel, name, clip, start, duration, grid) : attach(panel, [item])
-    const bar = panel.querySelector(':scope > i')
+    const bar = card.querySelector(':scope > i')
+    active.main = main
+    // Keep both original cameras. Slow only the hover preview on busy displays.
+    function slowPreview() {
+      main.playbackRate = ego.playbackRate = .75
+      const rate = document.createElement('span')
+      rate.className = 'peekRate'
+      rate.textContent = '0.75×'
+      card.append(rate)
+    }
+    let baseline, misses = 0
+    function checkPlayback() {
+      if (main.playbackRate !== 1 || !main.getVideoPlaybackQuality || main.seeking) return
+      const q = main.getVideoPlaybackQuality()
+      if (!baseline) baseline = q
+      const frames = q.totalVideoFrames - baseline.totalVideoFrames
+      if (frames < 16) return
+      const loss = (q.droppedVideoFrames - baseline.droppedVideoFrames) / frames
+      baseline = q
+      misses = loss > .15 ? misses + 1 : 0
+      if (misses >= 2) {
+        slowUntil = performance.now() + 30000
+        slowPreview()
+      }
+    }
     let last = -1
-    function update() {
+    function update(now, frame) {
       if (preview !== active) return
-      const time = main.currentTime
-      if (Math.floor(time * 20) !== last) {
-        last = Math.floor(time * 20)
-        if (Math.abs(time - ego.currentTime) > 0.1) ego.currentTime = time
+      const time = frame?.mediaTime ?? main.currentTime
+      const step = Math.floor(time * 10 + 1e-5)
+      if (last !== step) {
+        last = step
+        if (!ego.seeking && ego.readyState >= 2 && Math.abs(main.currentTime - ego.currentTime) > .15)
+          ego.currentTime = main.currentTime
+        checkPlayback()
         draw(time)
         bar.style.transform = 'scaleX(' + time / duration + ')'
       }
-      if (!main.paused) active.frame = requestAnimationFrame(update)
+      active.frame = main.requestVideoFrameCallback?.(update) ?? requestAnimationFrame(update)
     }
-    main.poster = clip.Poster || tile.querySelector('img').src
+    const initial = panel.contains(active.loop) ? 1 + active.loop.currentTime : active.initial
     for (const v of [main, ego]) {
       v.loop = true
       v.src = v.dataset.src
-      v.currentTime = 1 + t.video.currentTime
-      if (automatic()) v.play().catch(() => {})
+      v.currentTime = initial
+      v.play().catch(() => {})
     }
+    if (performance.now() < slowUntil) slowPreview()
     update()
   }
+  function leave() {
+    clearTimeout(leaving)
+    leaving = setTimeout(() => close(true), 90)
+  }
   const watch = new IntersectionObserver(entries => {
-    for (const e of entries) tiles.get(e.target).visible = e.isIntersecting
+    for (const e of entries) {
+      const t = tiles.get(e.target)
+      t.visible = e.intersectionRatio >= .2
+      t.area = e.intersectionRect.width * e.intersectionRect.height
+    }
     schedule()
-  })
+  }, {threshold:[.2,.5,.85], rootMargin:'-60px 0px 0px'})
   for (const tile of root.querySelectorAll('.tile')) {
     const take = replays[tile.dataset.map]
     const clip = clips[take?.id]
@@ -144,24 +267,23 @@ export function filmstrip(root, replays, clips) {
     const enter = () => {
       clearTimeout(intent)
       intent = null
-      if (innerWidth >= 760 && preview?.tile !== tile) intent = setTimeout(() => open(t), 120)
+      if (innerWidth >= 760 && preview?.tile !== tile) intent = setTimeout(() => open(t), 200)
     }
     tile.onpointerenter = e => e.pointerType === 'mouse' && enter()
     // Scrolling can place a new tile under a stationary cursor. Re-arm on motion.
     tile.onpointermove = e => {
       if (e.pointerType === 'mouse' && !preview && !intent) enter()
     }
-    // Hold the row open across the gaps until the next shot takes focus.
-    tile.onpointerleave = () => {
+    tile.onpointerleave = e => {
       clearTimeout(intent)
       intent = null
+      if (preview?.tile === tile && !preview.panel.contains(e.relatedTarget)) leave()
     }
     tile.onfocus = () => tile.matches(':focus-visible') && enter()
     tile.onblur = close
     tile.addEventListener('click', close, true)
     watch.observe(tile)
   }
-  for (const band of root.querySelectorAll('.filmBand')) band.onpointerleave = close
   function reset() { close(); schedule() }
   document.addEventListener('keydown', e => { if (e.key === 'Escape') close() })
   window.addEventListener('scroll', close, { passive: true })
@@ -284,7 +406,7 @@ function tracking(box, name, clip, start, duration, grid, locator) {
     last = 0
   const image = new Image()
   image.src = 'assets/routes/' + name + '.png'
-  const canvas = box.querySelector('canvas')
+  const canvas = box.querySelector('.bev canvas')
   const clock = box.querySelector('.clock')
   Promise.all([fetch(clip.Track).then((r) => r.json()), image.decode()])
     .then(([data]) => {

@@ -1,6 +1,6 @@
 import { filmstrip, previewReplays, scenePlayer, transferPlayer } from './assets/gallery.js'
 import { atlas, crowdField, activities, footprint, sceneStats } from './assets/atlas.js'
-import { comparison, clockRace, player, canStream, retire, stage } from './media.js'
+import { comparison, clockRace, player, canStream, retire, stage, previewSource } from './media.js'
 import { leaderboard, modelMark } from './board.js'
 
 const $ = (s, el = document) => el.querySelector(s)
@@ -52,7 +52,7 @@ dlg.onclose = () => {
 const bar = $('#bar')
 const links = $$('#links a')
 const targets = links.map((a) => $(a.hash))
-const darks = []
+const darks = [$('#realworld'), $('#cite')]
 $('#menu').onclick = () => {
   const open = $('#links').classList.toggle('open')
   $('#menu').setAttribute('aria-expanded', open)
@@ -79,148 +79,307 @@ function frame() {
   const y = scrollY
   const doc = document.documentElement.scrollHeight - innerHeight
   $('#progress').style.transform = 'scaleX(' + (doc > 0 ? y / doc : 0) + ')'
-  const heroEnd = $('#top').offsetHeight - bar.offsetHeight
+  const inHero = $('#benchmark').getBoundingClientRect().top > bar.offsetHeight
   const onDark = darks.some((el) => {
     const r = el.getBoundingClientRect()
     return r.top < 64 && r.bottom > 64
   })
   const menu = $('#links').classList.contains('open')
-  bar.classList.toggle('solid', (y > heroEnd && !onDark) || menu)
-  bar.classList.toggle('onDark', !menu && y > 24 && (y <= heroEnd || onDark))
   const n = targets.findLastIndex((el) => el.getBoundingClientRect().top < innerHeight * 0.4)
-  links.forEach((el, i) => el.classList.toggle('on', n === i))
+  if (n !== active) {
+    active = n
+    links.forEach((el, i) => el.classList.toggle('on', n === i))
+    ink()
+  }
+  // The robot film grows to full size as its section rises.
+  const film = $('#realworld').getBoundingClientRect()
+  const enter = reduce ? 1 : Math.min(1, Math.max(0, (innerHeight - film.top) / (innerHeight * 0.75)))
+  if (enter !== lastEnter) $('#realworld').style.setProperty('--enter', (lastEnter = enter).toFixed(3))
+  bar.classList.toggle('onDark', !menu && !inHero && onDark)
+  bar.classList.toggle('solid', (!inHero && !onDark) || menu)
   updateStage?.()
 }
+let active = -2, lastEnter = -1
+const inkBar = document.createElement('i')
+inkBar.className = 'ink'
+$('#links').append(inkBar)
+function ink() {
+  const a = links[active]
+  inkBar.style.opacity = a ? 1 : 0
+  if (a) inkBar.style.transform = `translateX(${a.offsetLeft}px) scaleX(${a.offsetWidth / 100})`
+}
+addEventListener('resize', ink)
+document.fonts?.ready.then(ink)
+// In-page links glide instead of jumping.
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('a[href^="#"]')
+  if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return
+  const target = a.hash === '#top' ? document.body : document.getElementById(a.hash.slice(1))
+  if (!target) return
+  e.preventDefault()
+  if (a.hash === '#top') scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+  else target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' })
+  history.replaceState(null, '', a.hash)
+})
 addEventListener('scroll', () => queued || ((queued = true), requestAnimationFrame(frame)), { passive: true })
 addEventListener('resize', frame)
 frame()
 
 // Hero ---------------------------------------------------------------------
-// The same three recordings move from the full-width stage into their own columns.
+// A pinned camera moves over the nested reels: the Tokyo replay fills the
+// screen, widens to the four centre scenes and settles on all 32. The four
+// tiles share crop and timing across reels, so each swap is a crossfade of
+// the same pixels. The next section then rises over the pinned stage.
 function hero() {
   const root = $('#top')
-  const story = $('#story')
-  const media = $('.heroMedia')
-  const shots = [
-    ['Reach', 'Arrive at the goal', 'Venice', 'reach'],
-    ['Avoid', 'Pass without contact', 'Russian Winter Town', 'avoid'],
-    ['Comply', 'Use the crosswalk', 'Modular Building', 'crossing'],
-  ]
-  media.innerHTML = shots.map(([, , , file]) =>
-    `<div class="shotFrame"><video muted playsinline preload="none" poster="assets/hero/${file}.webp" src="assets/hero/${file}.mp4"></video></div>`).join('')
-  story.innerHTML = shots.map(([title, caption, place]) =>
-    `<button class="pane" style="--tone:var(--${title.toLowerCase()}L)">
-      <strong>${icon(title.toLowerCase())}${title}</strong><span>${caption}</span>
-      <small>${place}</small><i></i></button>`).join('')
-  const cards = $$('.pane', story)
-  const frames = $$('.shotFrame', media)
-  const videos = $$('video', media)
+  const pin = $('.heroPin', root)
+  const field = $('.sceneField', root)
+  const [wall, four, lead] = $$('video', field)
+  // Videos are shown directly. Copying three HD streams through a canvas on
+  // every frame dropped frames and could paint an empty frame after a seek.
+  // Instead each reel only starts, and so only seeks, while it is hidden
+  // under another layer, and the wall always sits underneath.
+  const mask = document.createElement('i')
+  mask.className = 'fourMask'
+  four.after(mask)
+  const grid = $('svg', field)
+  const outerLines = grid.lastElementChild
+  const shade = $('.heroShade', root)
+  const ambient = $('.heroAmbient', root)
+  const text = $('.heroText', root)
+  const facts = $('.heroFacts', root)
+  const tags = $$('.tileTags span', root)
+  const cue = $('.scrollCue', root)
   const toggle = $('#heroMotion')
-  let current = 1, split = false, visible = false, paused = reduce || !!navigator.connection?.saveData
-  let next, raf, hover
-  function sync() {
-    clearTimeout(next)
-    cancelAnimationFrame(raf)
-    const playing = visible && !paused && !document.hidden && !dlg.open
-    toggle.setAttribute('aria-label', paused ? 'Play demos' : 'Pause demos')
-    toggle.innerHTML = icon(paused ? 'play' : 'pause')
-    videos.forEach((v, i) => {
-      const selected = i === current
-      cards[i].setAttribute('aria-pressed', selected)
-      frames[i].classList.toggle('selected', selected)
-      v.loop = split
-      if (!playing || !(selected || split)) v.pause()
-      else if (v.paused && !v.error) v.play().catch(() => {})
-    })
-    function progress() {
-      videos.forEach((v,i) => {
-        if (v.duration && (split || i === current)) cards[i].style.setProperty('--progress', v.currentTime/v.duration)
-      })
-      if (playing) raf = requestAnimationFrame(progress)
+  const W = 1536, H = 1152
+  // Field rectangles [x, y, w, h]: the Tokyo replay (16:9 around its 4:3
+  // tile), the centre four and the full wall.
+  const keys = [[469.333, 384, 341.333, 192], [512, 384, 512, 384], [0, 0, W, H]]
+  const tiles = [[512, 384], [768, 384], [512, 576], [768, 576]]
+  const clamp = (v) => Math.min(1, Math.max(0, v))
+  const smooth = (v) => ((v = clamp(v)), v * v * (3 - 2 * v))
+  const still = reduce
+  let paused = reduce || !!navigator.connection?.saveData
+  let z = 0, goal = 0, raf, last, visible = true
+  let vw, vh, nav, pinLength, overlap, frames, cover = 0
+  // Scroll to zoom. Dwells hold each level; the wall stays uncovered until
+  // the last dwell ends.
+  const stops = [[0, 0], [.05, 0], [.52, 1], [.64, 1], [1.16, 2]]
+  function zoomAt(y) {
+    const t = y / vh
+    for (let i = 1; i < stops.length; i++) {
+      const [t0, z0] = stops[i - 1], [t1, z1] = stops[i]
+      if (t < t1) return z0 + (z1 - z0) * smooth((t - t0) / (t1 - t0))
     }
-    progress()
+    return 2
   }
-  function select(i) {
-    if (!reduce && !paused && !split && i !== current) {
-      frames[i].animate([{opacity:0,scale:1.035},{opacity:1,scale:1}], {duration:550,easing:'ease-out'})
-    }
-    current = i
-    lastFold = null
-    if (!split && videos[i].readyState) videos[i].currentTime = 0
-    sync()
-    fly()
+  function fit(rect, box, k) {
+    const cover = Math.max(box[2] / rect[2], box[3] / rect[3])
+    const contain = Math.min(box[2] / rect[2], box[3] / rect[3])
+    return Math.min(cover, contain * k)
   }
-  cards.forEach((card,i) => {
-    card.onpointerenter = e => {
-      if (e.pointerType === 'mouse' && !paused && !split && i !== current) hover = setTimeout(() => select(i), 180)
-    }
-    card.onpointerleave = () => clearTimeout(hover)
-    card.onclick = () => {
-      clearTimeout(hover)
-      select(i)
-      if (split) root.scrollIntoView({behavior:'smooth'})
-    }
-    videos[i].onended = videos[i].onerror = () => {
-      if (!split && !paused && current === i) next = setTimeout(() => select((i+1)%3), 650)
-    }
-  })
-  toggle.onclick = () => { paused = !paused; sync() }
-  let width, height, slots, lastFold
   function measure() {
-    lastFold = null
-    width = root.clientWidth
-    height = root.clientHeight
-    const top = root.getBoundingClientRect().top
-    slots = cards.map(card => {
-      const r = card.getBoundingClientRect()
-      return { x:r.left, y:r.top-top, w:r.width, h:r.height }
+    vw = innerWidth
+    vh = innerHeight
+    nav = bar.offsetHeight
+    const phone = vw <= 700
+    pinLength = (still ? 0 : 1.92) * vh
+    overlap = still ? 0 : Math.round(.5 * vh)
+    root.style.setProperty('--pin', pinLength + 'px')
+    document.documentElement.style.setProperty('--overlap', overlap + 'px')
+    // The card leaves room for the facts below it.
+    // The card and the facts below it are centred as one group.
+    facts.style.top = 'auto'
+    const gap = phone ? 22 : 30, factsH = facts.offsetHeight, edge = phone ? 18 : 26
+    const box = [phone ? 14 : 48, nav + edge, vw - (phone ? 28 : 96), vh - nav - factsH - gap - 2 * edge]
+    const cardH = H * fit(keys[2], box, 1)
+    const top = Math.max(nav + edge, (vh - cardH - gap - factsH) / 2)
+    facts.style.top = top + cardH + gap + 'px'
+    const view = [0, 0, vw, vh]
+    // Leave the bottom of portrait screens for the publication details.
+    const portrait = phone && vw < vh
+    const leadH = portrait ? Math.min(vh * .74, Math.max(vw * 9 / 16, text.parentElement.offsetTop * 1.08)) : vh
+    pin.style.setProperty('--lead-edge', leadH + 'px')
+    const leadView = [0, 0, vw, leadH]
+    frames = keys.map((rect, i) => {
+      const s = i === 2 ? fit(rect, box, 1) : i === 1 ? fit(rect, view, vw < vh ? 1.26 : 1.4) : fit(rect, leadView, 99)
+      const anchor = i === 2 ? [box[0] + box[2] / 2, top + cardH / 2] : [vw / 2, (i ? vh : leadView[3]) / 2]
+      return { s, tx: anchor[0] - (rect[0] + rect[2] / 2) * s, ty: anchor[1] - (rect[1] + rect[3] / 2) * s }
     })
-    fly()
+    goal = still ? 0 : zoomAt(scrollY)
+    render()
   }
-  function fly() {
-    const t = reduce || width < 760 ? 0 : Math.min(1, Math.max(0, scrollY / (height * .54)))
-    if (lastFold === t) return
-    lastFold = t
-    // Keep the film in place while the credits lift, then meet the moving slots.
-    const lift = Math.min(1, t / .38)
-    const phase = Math.max(0, (t - .32) / .68)
-    const u = phase*phase*(3-2*phase)
-    root.style.setProperty('--lift', lift)
-    story.inert = lift > .7 && u < .82
-    // Anchor the lower edge to the caption while the shots split.
-    const offset = t * height * .54
-    const liftY = offset * (1-u)
-    media.style.transform = 'translateY(' + liftY + 'px)'
-    if (split !== (u > 0)) {
-      clearTimeout(hover)
-      split = u > 0
-      sync()
+  // Fixed-point zoom between two frames: scale is geometric and the
+  // translation linear in scale, so one field point never moves on screen.
+  function camera(level) {
+    const i = Math.min(1, Math.floor(level)), t = level - i
+    const a = frames[i], b = frames[i + 1]
+    const s = a.s * Math.pow(b.s / a.s, t)
+    const u = Math.abs(b.s - a.s) < 1e-6 ? t : (s - a.s) / (b.s - a.s)
+    return { s, tx: a.tx + (b.tx - a.tx) * u, ty: a.ty + (b.ty - a.ty) * u }
+  }
+  function render() {
+    const { s, tx, ty } = camera(z)
+    field.style.transform = `translate3d(${tx}px,${ty}px,0) scale(${s})`
+    const card = smooth((z - 1.35) / .6)
+    field.style.clipPath = card > 0 ? `inset(0 round ${(16 * card) / s}px)` : ''
+    lead.style.opacity = 1 - smooth((z - .1) / .32)
+    four.style.opacity = smooth(z / .1) * (1 - smooth((z - 1.3) / .3))
+    grid.style.setProperty('--gutter', (1 + 1.6 * smooth(z - 1)).toFixed(2) + 'px')
+    shade.style.opacity = 1 - .72 * smooth(z / .7)
+    // Portrait screens frame the four scenes alone; the mask lifts as the
+    // wall opens. Landscape shows the neighbours as soon as they enter.
+    const portrait = vw < vh
+    const reveal = portrait ? smooth((z - 1.03) / .32) : 1
+    mask.style.opacity = 1 - reveal
+    mask.style.borderRadius = portrait ? 12 / s + 'px' : ''
+    ambient.style.opacity = smooth(z / .25)
+    outerLines.style.opacity = reveal
+    grid.style.opacity = smooth((z - .28) / .3)
+    text.style.opacity = 1 - smooth(z / .42)
+    text.style.transform = `translate3d(0,${-46 * smooth(z / .5)}px,0)`
+    text.style.visibility = z > .5 ? 'hidden' : ''
+    cue.style.opacity = 1 - smooth(z / .12)
+    const tagOn = smooth((z - .55) / .3) * (1 - smooth((z - 1.2) / .25))
+    tags.forEach((tag, i) => {
+      const [x, y] = tiles[i]
+      // Keep the top row below the navigation when the tiles overflow.
+      const left = Math.max(tx + x * s, 0), top = Math.max(ty + y * s, nav)
+      tag.style.transform = `translate3d(${left}px,${top}px,0)`
+      tag.style.opacity = tagOn
+    })
+    const factsOn = smooth((z - 1.58) / .36)
+    facts.style.opacity = factsOn * (1 - smooth(cover * 2.5))
+    facts.style.transform = `translate3d(0,${24 * (1 - factsOn)}px,0)`
+  }
+  function play(v, enabled, reference) {
+    if (!enabled || paused) {
+      if (!v.paused) v.pause()
+      return
     }
-    root.classList.toggle('wideShot', u === 0)
-    root.style.setProperty('--fold', u)
-    $('.heroText').inert = lift >= .9
-    frames.forEach((frame, i) => {
-      const slot = slots[i]
-      // Wipe the adjacent shots in from the edges without superimposing frames.
-      const origin = i > current && u > 0 ? width : 0
-      const w = i === current || u === 0 ? width + (slot.w - width)*u : slot.w*u
-      const gap = Math.max(0, slot.y*u + liftY - offset - 80)
-      cards[i].style.setProperty('--pane-shift', (liftY - slot.y*(1-u) - gap) + 'px')
-      const h = height + (slot.h - height)*u + gap - liftY
-      frame.style.transform = `translate3d(${origin + (slot.x-origin)*u}px,${slot.y*u-gap}px,0)`
-      frame.style.width = w + 'px'
-      frame.style.height = h + 'px'
-    })
+    if (!v.paused || v.error) return
+    if (reference != null && Math.abs(reference - v.currentTime) > .075) v.currentTime = reference
+    v.play().catch(() => {})
   }
-  new ResizeObserver(measure).observe(root)
-  new ResizeObserver(measure).observe(story)
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; sync() }).observe(root)
-  new MutationObserver(sync).observe(dlg, {attributes:true,attributeFilter:['open']})
-  document.addEventListener('visibilitychange', sync)
-  updateStage = fly
+  // Let first paint and font layout finish on the matching Tokyo poster.
+  let startup = !scrollY
+  function videos() {
+    const ref = [lead, four, wall].find((v) => !v.paused && v.readyState >= 2)?.currentTime
+    const live = visible && !document.hidden && !dlg.open && !startup
+    // Each start falls where the reel is still covered: the four and wall
+    // under Tokyo, Tokyo after it has faded, the four after it has faded.
+    const returning = goal < z
+    play(lead, live && (z < .45 || (returning && goal < .45 && z < 1)), ref)
+    play(four, live && (z > .01 || goal > 0) && (z < 1.62 || (returning && goal < 1.62)), ref)
+    // In portrait the mask covers the entire wall until the second zoom.
+    play(wall, live && (vw < vh ? z > 1 || goal > 1 : z > .06), ref)
+  }
+  function tick(now) {
+    const dt = last == null ? 1 / 60 : Math.min(.1, (now - last) / 1000)
+    last = now
+    const target = goal
+    const k = 1 - Math.exp(-dt * 11)
+    const before = z
+    z += (target - z) * k
+    if (Math.abs(target - z) < .0005) z = target
+    if (z !== before) render()
+    videos()
+    raf = z === goal ? 0 : requestAnimationFrame(tick)
+  }
+  function sync() {
+    cancelAnimationFrame(raf)
+    raf = 0
+    last = null
+    toggle.setAttribute('aria-label', paused ? 'Play scene videos' : 'Pause scene videos')
+    toggle.innerHTML = icon(paused ? 'play' : 'pause')
+    if (visible && !document.hidden) raf = requestAnimationFrame(tick)
+    videos()
+  }
+  toggle.onclick = () => {
+    startup = false
+    paused = !paused
+    sync()
+  }
+  let inView = true, covered = false
+  function refresh() {
+    if (visible === (inView && !covered)) return
+    visible = !visible
+    sync()
+  }
+  updateStage = () => {
+    if (!vh) return
+    if (covered && scrollY >= pinLength) return
+    goal = still ? 0 : zoomAt(scrollY)
+    if (goal > 0) startup = false
+    if (visible && !raf && goal !== z) {
+      if (scrollY < pinLength) videos()
+      last = null
+      raf = requestAnimationFrame(tick)
+    }
+    // The stage sinks and dims while the next section covers it.
+    const was = cover
+    cover = overlap ? clamp((scrollY - pinLength + overlap) / overlap) : 0
+    if (cover === was) return
+    render()
+    pin.style.transform = cover ? `scale(${1 - .06 * cover})` : ''
+    pin.style.setProperty('--cover', (.65 * cover).toFixed(3))
+    pin.style.borderRadius = cover ? 24 * cover + 'px' : ''
+    covered = cover > .995
+    refresh()
+  }
+  if (still) root.classList.add('still')
+  root.classList.add('ready')
+  // Mobile toolbars change the height while scrolling; ignore those.
+  addEventListener('resize', () => {
+    if (innerWidth !== vw || Math.abs(innerHeight - vh) > 150) measure()
+  })
+  // Keep a stationary phone cover to one download. Warm the mosaics on
+  // touch, before scrolling changes the camera. Posters cover cold seeks.
+  function warm() {
+    if (paused || still || document.hidden || navigator.connection?.saveData) return
+    four.preload = wall.preload = 'auto'
+  }
+  if (!paused && startup) lead.preload = 'auto'
+  if (matchMedia('(max-width: 700px)').matches) {
+    root.addEventListener('touchmove', warm, { passive: true, once: true })
+  } else if (lead.readyState >= 3) warm()
+  else lead.addEventListener('canplaythrough', warm, { once: true })
+  for (const v of [wall, four, lead]) v.style.backgroundImage = 'url("' + v.poster + '")'
+  document.fonts.ready.then(measure)
   measure()
+  z = goal
+  render()
+  updateStage()
+  new MutationObserver(sync).observe(dlg, { attributes: true, attributeFilter: ['open'] })
+  document.addEventListener('visibilitychange', sync)
+  // Below the hero there is nothing to animate.
+  new IntersectionObserver(([entry]) => {
+    inView = entry.isIntersecting
+    refresh()
+  }).observe(root)
   sync()
+  if (startup) setTimeout(() => {
+    if (!startup) return
+    startup = false
+    videos()
+  }, 400)
 }
+// Lay out the affiliation rows before framing the portrait cover.
+const institutions = [
+  ['shanghaitech', 'ShanghaiTech University', 'ShanghaiTech'],
+  ['sii', 'Shanghai Innovation Institute', 'SII'],
+  ['seu', 'Southeast University', 'SEU'],
+  ['fudan', 'Fudan University', 'FDU'],
+  ['ustc', 'University of Science and Technology of China', 'USTC'],
+  ['zju', 'Zhejiang University', 'ZJU'],
+]
+$('#institutions ol').innerHTML = institutions.map(([, name]) => '<li>' + name + '</li>').join('')
+$('#logos').innerHTML = institutions
+  .map(([id, name, short], i) => `<span title="${name}">
+    <img src="assets/logos/logo_${id}.png" alt=""><span><sup>${i + 1}</sup>${short}</span>
+  </span>`)
+  .join('')
+
 hero()
 
 // Data -----------------------------------------------------------------------
@@ -239,6 +398,13 @@ const [live, previews] = review
 // Static media is the default, even when running on localhost.
 // Only explicitly requested, aligned review pairs can replace existing clips.
 const clips = { ...live, ...approved, ...previews }
+const inline = { ...clips }
+if (!review) {
+  for (const id of ['social','college','comply','paved','trail','stop','rac1','sync1','russian_24']) {
+    inline[id] = { ...clips[id], TPV: 'assets/preview/' + id + '-tpv.mp4' }
+    if (['rac1','sync1','russian_24'].includes(id)) inline[id].Ego = 'assets/preview/' + id + '-ego.mp4'
+  }
+}
 
 function shot(file, tag, title, caption = '', tone = '') {
   return (
@@ -252,7 +418,7 @@ function shot(file, tag, title, caption = '', tone = '') {
     (tone || '#8a99a3') +
     '"></i>' +
     tag +
-    '</span></div><b>' +
+    '</span></div><b class="ev ' + (tone === RED ? 'bad' : tone === GREEN ? 'good' : '') + '">' +
     title +
     '</b>' +
     (caption ? '<small>' + caption + '</small>' : '') +
@@ -447,10 +613,11 @@ function stackDensityViews(video) {
   function tick() {
     if (!video.isConnected || video.paused) return
     draw()
-    raf = requestAnimationFrame(tick)
+    raf = video.requestVideoFrameCallback ? video.requestVideoFrameCallback(tick) : requestAnimationFrame(tick)
   }
   function sync() {
-    cancelAnimationFrame(raf)
+    if (video.cancelVideoFrameCallback) video.cancelVideoFrameCallback(raf)
+    else cancelAnimationFrame(raf)
     button.innerHTML = icon(video.paused ? 'play' : 'pause')
     button.setAttribute('aria-label',video.paused ? 'Play' : 'Pause')
     tick()
@@ -474,20 +641,27 @@ function stackDensityViews(video) {
   const grid = $('#crowdTrios')
   grid.innerHTML = trios.map(([id,title,task]) =>
     `<article><h4>${title}<small>${task}</small></h4>
-      <button class="trioV" aria-label="Enlarge ${title}" aria-haspopup="dialog"><video muted playsinline loop preload="none" poster="assets/crowd/${id}.webp" data-src="assets/crowd/${id}.mp4"></video></button>
+      <button class="trioV" aria-label="Enlarge ${title}" aria-haspopup="dialog"><video muted playsinline loop preload="none" poster="assets/crowd/${id}.webp" data-src="assets/preview/crowd-${id}.mp4"></video></button>
       <div class="densityLabels"><span>Static</span><span>Moderate</span><span>High</span></div></article>`).join('')
   const videos = [...grid.querySelectorAll('video')]
   const control = $('#densityToggle')
-  let paused = reduce || navigator.connection?.saveData, visible = false
+  let paused = reduce || navigator.connection?.saveData
+  const visible = new Set()
   function sync() {
     control.textContent = paused ? '▶ Play all' : 'Ⅱ Pause all'
     for (const v of videos) {
-      if (visible && !v.src) v.src = v.dataset.src
-      if (paused || !visible || document.hidden || dlg.open) v.pause()
+      if (visible.has(v) && !v.src) v.src = previewSource(v)
+      if (paused || !visible.has(v) || document.hidden || dlg.open) v.pause()
       else v.play().catch(e => { if (e.name === 'NotAllowedError') { paused=true; sync() } })
     }
   }
   videos.forEach((v,i) => {
+    // Only an adaptive downgrade disables native looping.
+    v.onended = () => {
+      v.loop = true
+      v.src = v.dataset.src
+      sync()
+    }
     v.preload = 'metadata'
     v.parentElement.onclick = () => {
       const [id,title,task] = trios[i]
@@ -496,7 +670,7 @@ function stackDensityViews(video) {
         `<span>${name}${results[j] ? '<small>'+results[j]+'</small>' : ''}</span>`).join('')
       show(`<div class="densityZoom"><h3 id="densityTitle">${title}</h3><p>${task}</p>
         <div class="densityLabels">${levels}</div>
-        <video muted loop playsinline controls poster="${v.poster}" src="${v.dataset.src}" aria-label="${title} across three crowd densities"></video></div>`)
+        <video muted loop playsinline controls poster="${v.poster}" src="assets/crowd/${id}.mp4" aria-label="${title} across three crowd densities"></video></div>`)
       dlg.setAttribute('aria-labelledby','densityTitle')
       sync()
       const large = $('.densityZoom video')
@@ -516,7 +690,12 @@ function stackDensityViews(video) {
     }
   })
   control.onclick = () => { paused = !paused; sync() }
-  new IntersectionObserver(([e])=>{ visible = e.isIntersecting; sync() },{threshold:0}).observe(grid)
+  const watch = new IntersectionObserver(entries => {
+    for (const e of entries) e.intersectionRatio >= .1 ? visible.add(e.target) : visible.delete(e.target)
+    sync()
+  }, {threshold: .1, rootMargin:'-58px 0px 0px'})
+  videos.forEach(v => watch.observe(v))
+  new MutationObserver(sync).observe(dlg, {attributes:true, attributeFilter:['open']})
   document.addEventListener('visibilitychange',sync)
   const [, distance, text] = instructions.DowntownWest
   $('#goalDistance').textContent = distance.toFixed(1)
@@ -527,14 +706,13 @@ function stackDensityViews(video) {
 leaderboard($('#board'), board, methods)
 
 // 05 · Findings --------------------------------------------------------------
-const groupColor = { Reference: '#9aa8ae', Policy: '#3d6f9e', 'Open VLM': '#8a63c4', 'Frontier LLM': '#d0801f' }
+const groupColor = { Reference: '#9aa8ae', Policy: '#4f7f86', 'Open VLM': '#c0508a', 'Frontier LLM': '#6a4cc2' }
 ;(function scatter() {
   // One chart per task. x is crowd size; for each family the dashed line is the
-  // mean SR and the solid line the mean SafeSR. The band between them is the
-  // share of arrivals that touched someone first.
-  const W = 600, H = 212, L = 35, R = 156, T = 14, B = 30
+  // mean SR and the solid line the mean SafeSR. The shaded band is the share of
+  // frontier LLM arrivals that touched someone first.
+  const W = 600, H = 250, L = 30, R = 160, T = 16, B = 30
   const xs = [0, 1, 2].map((i) => L + (i * (W - L - R)) / 2)
-  const y = (v) => H - B - ((H - B - T) * v) / 100
   const levels = ['static', 'moderate', 'high']
   const fams = [['Frontier LLM', 'Frontier LLMs'], ['Policy', 'Policies'], ['Open VLM', 'Open VLMs']]
   const rows = board.filter((r) => r.mode === 'paired' && r.group !== 'Reference')
@@ -542,12 +720,14 @@ const groupColor = { Reference: '#9aa8ae', Policy: '#3d6f9e', 'Open VLM': '#8a63
     const rs = rows.filter((r) => r.task === t && r.group === g && r.level === lv)
     return rs.reduce((n, r) => n + r[k], 0) / rs.length
   }
+  const top = Math.ceil(Math.max(...['pg', 'vln'].flatMap((t) => fams.flatMap(([g]) => levels.map((lv) => mean(t, g, lv, 'sr'))))) / 20) * 20
+  const y = (v) => H - B - ((H - B - T) * v) / top
   const line = (vals) => vals.map((v, i) => (i ? 'L' : 'M') + xs[i] + ' ' + y(v).toFixed(1)).join('')
   const chart = (t, title) => {
     let grid = ''
-    for (let v = 0; v <= 100; v += 50)
+    for (let v = 0; v <= top; v += top / 2)
       grid += '<line class="ax" x1="' + L + '" x2="' + xs[2] + '" y1="' + y(v) + '" y2="' + y(v) + '"/><text class="tk" x="' + (L - 8) + '" y="' + (y(v) + 4) + '" text-anchor="end">' + v + '</text>'
-    grid += ['No crowd', '3,900', '7,800 ped.'].map((n, i) => '<text class="tk" x="' + xs[i] + '" y="' + (H - 10) + '" text-anchor="' + (i ? (i === 2 ? 'end' : 'middle') : 'start') + '">' + n + '</text>').join('')
+    grid += ['No crowd', '3,900', '7,800 ped.'].map((n, i) => '<text class="tk" x="' + xs[i] + '" y="' + (H - 8) + '" text-anchor="' + (i ? (i === 2 ? 'end' : 'middle') : 'start') + '">' + n + '</text>').join('')
     const labels = []
     const bold = fams
       .map(([g, gname], j) => {
@@ -561,24 +741,24 @@ const groupColor = { Reference: '#9aa8ae', Policy: '#3d6f9e', 'Open VLM': '#8a63
           '<path class="sr" pathLength="1" d="' + line(sr) + '" stroke="' + c + '" style="--d:' + j * 0.15 + 's"/>' +
           '<path class="safe" pathLength="1" d="' + line(safe) + '" stroke="' + c + '" style="--d:' + (0.5 + j * 0.15) + 's"/>' +
           safe.map((v, i) => '<circle class="dot" cx="' + xs[i] + '" cy="' + y(v) + '" r="' + (j ? 3.5 : 4.5) + '" fill="' + c + '" style="--d:' + (0.5 + j * 0.15 + i * 0.25) + 's"/>').join('') +
-          (j === 0 ? '<text class="srT" x="' + (xs[1]) + '" y="' + (y(sr[1]) - 10) + '" text-anchor="middle" fill="' + c + '">SR ' + sr[1].toFixed(1) + '</text>' : '')
+          (j === 0 ? '<text class="srT" x="' + xs[1] + '" y="' + (y(sr[1]) - 10) + '" text-anchor="middle" fill="' + c + '">SR ' + sr[1].toFixed(1) + '</text>' : '')
         )
       })
       .join('')
     // A fixed High column keeps nearly coincident endpoints readable.
-    const ends = '<text class="tk" x="452" y="52">High · SafeSR %</text>' + labels
-      .map(([gname, c, safe], i) => `<g class="end" transform="translate(452 ${80+i*27})"><text class="g">${gname}</text><text class="v" fill="${c}" text-anchor="end" x="147">${safe.toFixed(1)}</text></g>`)
+    const ex = W - R + 22
+    const ends = '<text class="tk" x="' + ex + '" y="' + (T + 30) + '">SafeSR at 7,800</text>' + labels
+      .map(([gname, c, safe], i) => `<g class="end" transform="translate(${ex} ${T + 58 + i * 27})"><circle r="4" cx="4" cy="-4" fill="${c}"/><text class="g" x="14">${gname}</text><text class="v" fill="${c}" text-anchor="end" x="${R - 26}">${safe.toFixed(1)}</text></g>`)
       .join('')
     const llm = levels.map((lv) => [mean(t, 'Frontier LLM', lv, 'sr'), mean(t, 'Frontier LLM', lv, 'safe')])
     return (
-      '<div class="slope"><div class="slopeHead"><b>' + title + '</b><span><em>' + Math.round((100 * llm[2][1]) / llm[2][0]) + '%</em> of frontier LLM arrivals are contact-free at High</span></div>' +
+      '<div class="slope"><div class="slopeHead"><b>' + title + '</b><span><em>' + Math.round((100 * llm[2][1]) / llm[2][0]) + '%</em> of frontier LLM arrivals are contact-free at 7,800</span></div>' +
       '<svg viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + title + ': SR and SafeSR by crowd size">' + grid + bold + ends + '</svg></div>'
     )
   }
   $('#scatter').innerHTML =
-    '<div class="slopeKey"><span><i class="k sr"></i>SR</span><span><i class="k safe"></i>SafeSR</span><span><i class="k band"></i>Frontier LLM contact gap</span>' +
-    fams.map(([g, n]) => '<span><i style="--c:' + groupColor[g] + '"></i>' + n + '</span>').join('') +
-    '</div><div class="slopes">' + chart('pg', 'PointGoal') + chart('vln', 'VLN') + '</div>'
+    '<div class="slopeKey"><span><i class="k sr"></i>SR</span><span><i class="k safe"></i>SafeSR</span><span><i class="k band"></i>Arrived after a contact</span></div>' +
+    '<div class="slopes">' + chart('pg', 'PointGoal') + chart('vln', 'VLN') + '</div>'
   new IntersectionObserver(
     ([e], o) => {
       if (!e.isIntersecting) return
@@ -600,45 +780,63 @@ const groupColor = { Reference: '#9aa8ae', Policy: '#3d6f9e', 'Open VLM': '#8a63
   root.innerHTML = list.map(([title, scene, , , text]) =>
     `<article class="case"><div class="caseText"><h4>${title}</h4><b>${scene}</b><span>${text}</span></div><div class="theater"></div></article>`).join('')
   const panels = [...root.children]
-  panels.forEach((panel,i) => comparison($('.theater',panel), clips, list[i][2], list[i][3]))
+  panels.forEach((panel,i) => comparison($('.theater',panel), inline, list[i][2], list[i][3], { layout: 'noEgo' }))
 })()
 
 ;(function cost() {
   const models = [...new Set(costs.map((r) => r.model))]
-  function task(key,title) {
-    return `<section><h4>${title}</h4><div class="costRow"><span>Model</span><span>💵 Cost / episode</span><span>🛡️ SafeSR</span></div>${models.map((m,i) => {
-      const get = setting => costs.find(r => r.model === m && r.setting === setting)
-      const before = get('Discrete'), after = get('+ FLUX')
-      const pair = (field, money) => {
-        const x = +before[key+field], y = +after[key+field]
-        const format = n => money ? '$'+n.toFixed(2) : n.toFixed(1)+'%'
-        const delta = money ? Math.round(100*(y/x-1))+'%' : (y>x?'+':'')+(y-x).toFixed(1)+' pp'
-        return `<div><span>${format(x)}</span> → <b>${format(y)}</b><em class="${money || y>x ? 'gain':'loss'}">${delta}</em></div>`
-      }
-      return `<div class="costRow" style="--delay:${i*100}ms"><b>${modelMark(m)}${m}</b>${pair('_cost_usd',true)}${pair('_SafeSR_pct',false)}</div>`
-    }).join('')}</section>`
+  function task(key, title) {
+    const pts = models.map((m) => {
+      const get = (setting) => costs.find((r) => r.model === m && r.setting === setting)
+      const a = get('Discrete'), b = get('+ FLUX')
+      return { m, c0: +a[key + '_cost_usd'], s0: +a[key + '_SafeSR_pct'], c1: +b[key + '_cost_usd'], s1: +b[key + '_SafeSR_pct'] }
+    })
+    function metric(a, b, money) {
+      const fmt = x => money ? '$' + x.toFixed(2) : x.toFixed(1)
+      const change = money ? Math.round(100 * (b / a - 1)) : +(b - a).toFixed(1)
+      const good = money ? change < 0 : change > 0
+      const max = money ? costMax : safeMax
+      return `<div class="metricPair">
+        <span>${fmt(a)}</span><span>→</span><strong>${fmt(b)}</strong>
+        <em class="${good ? 'gain' : 'loss'}">${change > 0 ? '+' : ''}${change}${money ? '%' : ' pp'}</em>
+        <i style="--direct-width:${100*a/max}%;--flux-width:${100*b/max}%"></i>
+      </div>`
+    }
+    return `<section><h4>${title}</h4>
+      <div class="pairRow pairLabels"><span>Model</span><span>Cost / episode</span><span>SafeSR (%)</span></div>
+      ${pts.map((p,i) => `<div class="pairRow" style="--delay:${i*75}ms">
+        <span>${modelMark(p.m)}${p.m}</span>${metric(p.c0,p.c1,true)}${metric(p.s0,p.s1,false)}
+      </div>`).join('')}</section>`
   }
-  $('#costPlot').innerHTML = `<div class="costLegend"><span>🎮 Direct actions</span> <i aria-hidden="true">⟶</i> <b>📍 Waypoints + FLUX</b><small>Paired-32 · Moderate · Paused inference</small></div>
-    <div class="costPair">${task('pg','PointGoal')}${task('vln','VLN')}</div>
-    <small>Changes in SafeSR are in percentage points (pp). Only GPT-6.2 Astra on VLN improves, from 6.3% to 12.5%.</small>`
+  // Both tasks share a zero baseline and the same scale for each metric.
+  const maxFor = suffix => Math.ceil(Math.max(...costs.flatMap(row =>
+    ['pg','vln'].map(key => +row[key + suffix]))))
+  const costMax = maxFor('_cost_usd'), safeMax = maxFor('_SafeSR_pct')
+  const plot = $('#costPlot')
+  plot.innerHTML = `<div class="pairKey"><span>Direct actions</span> → <strong>Waypoints + FLUX</strong><small>Paused inference</small></div>
+    <div class="pairGrid">${task('pg','PointGoal')}${task('vln','VLN')}</div>`
+  new IntersectionObserver(([entry], observer) => {
+    if (!entry.isIntersecting) return
+    plot.classList.add('fall')
+    observer.disconnect()
+  }).observe(plot)
 })()
 
-// Pooled SafeSR for GPT-6.2 Astra on Paired-32 Moderate, PointGoal and VLN marked.
-$('#clockFig').innerHTML =
-  '<div class="bars">' +
-  [
-    ['Sync · paused', 17.2, 25.0, 9.4, ''],
-    ['Sync · real time', 6.3, 9.4, 3.1, 'bad'],
-    ['RAC-Harness · real time', 32.8, 37.5, 28.1, 'good'],
-  ]
-    .map(
-      ([l, v, pg, vln, c], i) =>
-        '<div class="bar ' + c + '" style="--v:' + v * 2 + '%;--pg:' + pg * 2 + '%;--vln:' + vln * 2 + '%;--d:' + i * 0.18 + 's"><span class="bl">' + l + '</span>' +
-        '<div class="bt"><i class="bf"></i><i class="mk pg" title="PointGoal ' + pg + '%"></i><i class="mk vln" title="VLN ' + vln + '%"></i></div><b>' + v.toFixed(1) + '%</b></div>',
-    )
-    .join('') +
-  '<div class="barAxis"><span>0</span><span>10</span><span>20</span><span>30</span><span>40</span><span>50% SafeSR</span></div>' +
-  '<p class="barKey"><span><i class="mk pg"></i> PointGoal</span><span><i class="mk vln"></i> VLN</span><span>Pooled over 64 episodes · Paired-32 Moderate</span></p></div>'
+// Pooled SafeSR for GPT-6.2 Astra on Paired-32 Moderate, with each task beside it.
+const timingModes = [
+  ['Sync · paused', 'Simulation waits for inference', 17.2, 25.0, 9.4],
+  ['Sync · real time', 'Pedestrians keep moving', 6.3, 9.4, 3.1],
+  ['RAC-Harness · real time', 'FLUX moves during inference', 32.8, 37.5, 28.1],
+]
+$('#clockFig').innerHTML = `
+  <table class="delayChart" aria-label="GPT-6.2 Astra safe success rate by inference mode">
+    <thead><tr><th scope="col">GPT-6.2 Astra</th><th scope="col">Overall</th><th scope="col">PointGoal</th><th scope="col">VLN</th></tr></thead>
+    <tbody>${timingModes.map(([label, note, ...scores], i) => `
+      <tr><th scope="row">${label}<small>${note}</small></th>
+      ${scores.map((score,j) => `<td style="--delay:${i*90+j*60}ms">
+        <div><span>${score.toFixed(1)}%</span><i style="--score:${score*2}%"></i></div>
+      </td>`).join('')}</tr>`).join('')}</tbody>
+  </table>`
 
 // 06 · Harness ---------------------------------------------------------------
 // Before → after for each gain on one shared percent axis.
@@ -656,7 +854,7 @@ $('#gains').innerHTML =
         '<em class="v0">' + a.toFixed(1) + '</em><em class="v1">' + b.toFixed(1) + '</em></div><b>' + x + '</b></div>',
     )
     .join('') +
-  '<p class="barKey"><span><i class="dk0"></i> Without harness</span><span><i class="dk1"></i> RAC-Harness</span><span>GPT-6.2 Astra · Paired-32 Moderate</span></p></div>'
+  '<p class="barKey"><span><i class="dk0"></i> Without harness</span><span><i class="dk1"></i> RAC-Harness</span><span>GPT-6.2 Astra</span></p></div>'
 const loadHarness = new IntersectionObserver(([entry]) => {
   if (!entry.isIntersecting) return
   loadHarness.disconnect()
@@ -668,54 +866,57 @@ const loadHarness = new IntersectionObserver(([entry]) => {
 }, { rootMargin: '800px 0px' })
 loadHarness.observe($('#arch'))
 
-clockRace($('#clockPlayer'), 0, clock, clips)
+clockRace($('#clockPlayer'), 0, clock, inline)
 ;(function guard() {
   const results = board.filter(r => r.mode === 'guard')
   const root = $('#guardMedia')
   const paired = guards.map(({takes}) => canStream(clips, takes.map(t => t.id)))
-  const metric = (policy, group, key, label) => {
-    const value = name => results.find(r => r.name === name && r.group === group)[key]
-    const a = value(policy), b = value(policy + ' + Guard')
-    const tone = b > a ? 'gain' : b < a ? 'loss' : 'flat'
-    // Both SafeSR plots use the same 0–50% scale, including the Oracle condition.
-    return `<div class="guardMetric ${tone}">
-      <small>${label}</small>
-      <span>${a.toFixed(1)} <i>→</i> <b>${b.toFixed(1)}</b></span>
-      ${key === 'safe' ? `<div class="guardScale" style="--from:${2*a}%;--to:${2*b}%"><i></i></div>` : ''}
+  function guardStats(policy, group) {
+    const result = name => results.find(r => r.name === name && r.group === group)
+    const before = result(policy), after = result(policy + ' + Guard')
+    const gain = after.safe - before.safe
+    const detail = (key, label, title) => `<div class="guardDetail">
+      <abbr title="${title}">${label}</abbr><span>${before[key].toFixed(1)} → <b class="${after[key] < before[key] ? 'loss' : 'gain'}">${after[key].toFixed(1)}</b></span>
+    </div>`
+    return `<div class="guardScores">
+      <h5>${group}</h5>
+      <div class="guardChange">SafeSR <strong>${gain > 0 ? '+' : ''}${gain.toFixed(1)} pp</strong></div>
+      ${[before,after].map(({safe},i) => `<div class="guardBar">
+        <span>${i ? 'Guard' : 'Alone'}</span><i style="--score:${safe*2}%"></i><b>${safe.toFixed(1)}%</b>
+      </div>`).join('')}
+      ${detail('sr','SR','Success rate (%)')}
+      ${detail('dcr','DCR','Distance on permitted ground (%)')}
     </div>`
   }
   const rows = guards.map(({policy, scene, takes}, i) => {
+    const pair = paired[i] && !review
+    const pairVideo = pair ? `<video muted playsinline preload="none" data-src="assets/preview/${takes[0].id.split('_')[0]}.mp4"></video>` : ''
     const frames = takes.map(({id}, j) => {
       const still = 'assets/cases/guard__' + scene + '__' + j + '.webp'
       const label = j ? 'With guard' : 'Planner alone'
       const clip = clips[id]
       return `<span class="guardFrame">
-        ${paired[i] ? `<video muted playsinline preload="none" data-src="${clip.TPV}" data-poster="${clip.Poster || still}"></video>` : `<img loading="lazy" src="${still}" alt="${label}">`}
+        ${paired[i] && !pair ? `<video muted playsinline preload="none" data-src="${clip.TPV}" data-poster="${clip.Poster || still}"></video>` : `<img loading="lazy" src="${still}" alt="${label}">`}
         <span class="badge"></span><span class="event"></span><small>${label}</small>
       </span>`
     }).join('')
     return `<article class="guardLine" style="--delay:${i*110}ms">
       <header><h4>${policy}</h4><span>${names[scene]}</span></header>
-      <button class="guardShots" aria-label="Enlarge ${policy} comparison in ${names[scene]}">${frames}<span class="enlarge">${icon('full')}</span></button>
+      <button class="guardShots${pair ? ' paired' : ''}" aria-label="Enlarge ${policy} comparison in ${names[scene]}">${pairVideo}${frames}<span class="enlarge">${icon('full')}</span></button>
       <div class="guardFigures">
-        ${metric(policy,'Standalone','safe','SafeSR · Standalone (%)')}
-        ${metric(policy,'Oracle 10 m','safe','SafeSR · Oracle 10 m (%)')}
-        <div class="guardOther">
-          <span>Standalone</span>
-          ${metric(policy,'Standalone','sr','SR')}
-          ${metric(policy,'Standalone','dcr','DCR')}
-        </div>
+        ${guardStats(policy,'Standalone')}
+        ${guardStats(policy,'Oracle 10 m')}
       </div>
     </article>`
   }).join('')
   const markup = `<div class="guardHeading"><span>Planner</span><div><span>Planner alone</span><span>With guard</span></div>
-    <div><span>SafeSR · Standalone (%)</span><span>SafeSR · Oracle 10 m (%)</span></div></div>${rows}`
+    <div><span>Standalone</span><span>Oracle 10 m</span></div></div>${rows}`
   let overview
   if (paired.some(Boolean)) {
     const events = guards.flatMap(({takes}, i) => paired[i] ? takes : [])
     let labels
     overview = player(root, markup, 8, time => {
-      labels ??= $$('.guardFrame video',root).map(v=>$('.event',v.parentElement))
+      labels ??= $$('.guardShots',root).flatMap((b,i)=>paired[i] ? $$('.event',b) : [])
       events.forEach(({contacts,start,states}, j) => {
         const t = start + Math.min(time,7.99)
         const hit = contacts.some(([a,b]) => a<=t && t<b)
@@ -772,6 +973,10 @@ clockRace($('#clockPlayer'), 0, clock, clips)
 
 // 07 · Real world ------------------------------------------------------------
 const film = $('#film')
+new IntersectionObserver(([e]) => {
+  if (!e.isIntersecting && !document.fullscreenElement) film.pause()
+}, {rootMargin:'-56px 0px 0px'}).observe(film)
+document.addEventListener('visibilitychange', () => { if (document.hidden) film.pause() })
 const chapters = [
   [0, 'Overview'],
   [10, 'Local planners'],
@@ -780,22 +985,111 @@ const chapters = [
   [256, 'Go2 indoors'],
   [285, 'G1'],
 ]
-$('#chapters').innerHTML = chapters
-  .map(([t, l]) => '<button><small>' + Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0') + '</small>' + l + '</button>')
-  .join('')
-$$('#chapters button').forEach(
-  (b, i) =>
-    (b.onclick = () => {
-      film.currentTime = chapters[i][0]
-      film.play().catch(() => {})
-    }),
-)
-film.ontimeupdate = () => {
-  const k = chapters.findLastIndex(([t]) => t <= film.currentTime)
-  $$('#chapters button').forEach((el, i) => el.classList.toggle('on', i === k))
-}
+const clockText = (t) => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0')
+;(function filmControls() {
+  const quality = $('#filmQuality')
+  const light = film.src
+  const hd = 'assets/media/field-1080.mp4'
+  const connection = navigator.connection
+  function selectQuality(high) {
+    const time = film.currentTime
+    const resume = !film.paused
+    quality.textContent = high ? '1080p' : '720p'
+    quality.setAttribute('aria-label', high ? '1080p · Switch to 720p' : '720p · Switch to 1080p')
+    const src = high ? hd : light
+    if (film.src === new URL(src, document.baseURI).href) return
+    film.preload = time ? 'metadata' : 'none'
+    film.src = src
+    if (time) film.currentTime = time
+    if (resume) film.play().catch(() => {})
+  }
+  selectQuality(innerWidth > 700 && !connection?.saveData && !/2g|3g/.test(connection?.effectiveType))
+  quality.onclick = () => selectQuality(film.src === light)
+  film.addEventListener('error', () => {
+    if (film.src !== light) selectQuality(false)
+  })
+  const length = () => film.duration || 355.25
+  const bounds = (i) => [chapters[i][0], chapters[i + 1]?.[0] ?? length()]
+  const bar = $('#chapters')
+  function layout() {
+    bar.innerHTML = chapters
+      .map(([t, l], i) => {
+        const [a, b] = bounds(i)
+        return '<button style="flex-grow:' + Math.max(42, b - a).toFixed(1) + '" aria-label="' + l + ', ' + clockText(t) + '"><i></i><span><small>' + clockText(t) + '</small>' + l + '</span></button>'
+      })
+      .join('')
+    $$('button', bar).forEach((b, i) => {
+      b.onclick = (e) => {
+        const [a, z] = bounds(i)
+        const r = b.getBoundingClientRect()
+        const f = !matchMedia('(max-width: 1199px)').matches && e.detail && e.clientX ? Math.min(0.98, Math.max(0, (e.clientX - r.left) / r.width)) : 0
+        film.currentTime = a + f * (z - a)
+        film.play().catch(() => {})
+      }
+    })
+    paint()
+  }
+  function paint() {
+    const t = film.currentTime
+    $$('button', bar).forEach((b, i) => {
+      const [a, z] = bounds(i)
+      b.style.setProperty('--p', Math.min(1, Math.max(0, (t - a) / (z - a))))
+      b.classList.toggle('on', t >= a && t < z && (t > 0 || !film.paused))
+    })
+    $('#filmTime').textContent = clockText(t) + ' / ' + clockText(length())
+  }
+  function state() {
+    const on = !film.paused
+    $('.film').classList.toggle('playing', on)
+    for (const b of [$('#filmToggle'), $('#filmPlay')]) {
+      b.innerHTML = icon(on ? 'pause' : 'play')
+      b.setAttribute('aria-label', on ? 'Pause' : 'Play')
+    }
+    const m = $('#filmMute')
+    m.innerHTML = icon(film.muted ? 'mute' : 'sound')
+    m.setAttribute('aria-label', film.muted ? 'Unmute' : 'Mute')
+  }
+  const toggle = () => (film.paused ? film.play().catch(() => {}) : film.pause())
+  $('#filmToggle').onclick = $('#filmPlay').onclick = toggle
+  film.onclick = () => { if (!film.controls) toggle() }
+  $('#filmMute').onclick = () => {
+    film.muted = !film.muted
+    state()
+  }
+  let locked = false
+  $('#filmFull').onclick = async () => {
+    const portrait = matchMedia('(max-width: 700px) and (orientation: portrait)').matches
+    if (portrait && film.paused) film.play().catch(() => {})
+    try {
+      if (!film.requestFullscreen) return film.webkitEnterFullscreen?.()
+      await film.requestFullscreen()
+    } catch {
+      try { film.webkitEnterFullscreen?.() } catch { /* Inline controls remain available. */ }
+      return
+    }
+    if (portrait && screen.orientation?.lock && document.fullscreenElement === film) {
+      try {
+        await screen.orientation.lock('landscape')
+        if (document.fullscreenElement === film) locked = true
+        else screen.orientation.unlock()
+      } catch { /* Some browsers leave rotation to the device. */ }
+    }
+  }
+  film.addEventListener('fullscreenchange', () => {
+    film.controls = document.fullscreenElement === film
+    if (!film.controls && locked) {
+      screen.orientation.unlock()
+      locked = false
+    }
+  })
+  film.onplay = film.onpause = film.onvolumechange = state
+  film.ontimeupdate = paint
+  film.onloadedmetadata = layout
+  layout()
+  state()
+})()
 
-// Citation & affiliations -------------------------------------------------------
+// Citation -------------------------------------------------------
 $('#copy').onclick = async (e) => {
   const span = $('span', e.currentTarget)
   try {
@@ -810,19 +1104,6 @@ $('#copy').onclick = async (e) => {
   }
   setTimeout(() => (span.textContent = 'Copy BibTeX'), 2000)
 }
-const institutions = [
-  ['shanghaitech', 'ShanghaiTech University'],
-  ['sii', 'Shanghai Innovation Institute'],
-  ['seu', 'Southeast University'],
-  ['fudan', 'Fudan University'],
-  ['ustc', 'University of Science and Technology of China'],
-  ['zju', 'Zhejiang University'],
-]
-$('#institutions ol').innerHTML = institutions.map(([, name]) => '<li>' + name + '</li>').join('')
-$('#logos').innerHTML = institutions
-  .map(([id, n]) => '<img src="assets/logos/logo_' + id + '.png" alt="' + n + '" title="' + n + '">')
-  .join('')
-
 // Reveal on scroll -----------------------------------------------------------
 if (!reduce) {
   const io = new IntersectionObserver(
@@ -837,6 +1118,20 @@ if (!reduce) {
   )
   $$('.head, .finding, .tasks, #gains, #clockFig, .arch, .oneRoute, .activities, #lbLoad, .statBand, #guardMedia').forEach((el) => {
     el.classList.add('reveal')
+    io.observe(el)
+  })
+  // Large frames rise a little further; grids arrive one item at a time.
+  $$('.scoreTrack, #densityTour, #board, #clockPlayer, .filmBar, #cite pre').forEach((el) => {
+    el.classList.add('reveal', 'lift')
+    io.observe(el)
+  })
+  $$('#wall .filmGrid, #cases, #encounters').forEach((el) => {
+    let i = 0
+    for (const item of el.querySelectorAll(':scope > *, :scope > .filmBand > *')) {
+      if (item.classList.contains('filmBand')) continue
+      item.style.setProperty('--i', i++)
+    }
+    el.classList.add('stagger')
     io.observe(el)
   })
 }

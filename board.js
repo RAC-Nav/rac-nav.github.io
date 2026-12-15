@@ -106,6 +106,13 @@ export function leaderboard(root, data, methods) {
     return `<td class="m"><div class="who" title="${esc(venue)}"><span class="rk">${rank}</span>${modelMark(name)}
       <div class="nm">${title}${sub ? `<small>${esc(sub)}</small>` : ''}</div>${venue && venue !== '—' ? `<em class="venue">${esc(venue)}</em>` : ''}</div></td>`
   }
+  // Three crowd levels on a fixed 0–100 scale, so the drop reads across rows.
+  function trend(e) {
+    const vals = LEVELS.map(([lv]) => value(e.by[lv]))
+    if (vals.some((v) => v == null)) return '<td class="trend"></td>'
+    const pts = vals.map((v, i) => [6 + i * 26, 31 - v * 0.28])
+    return `<td class="trend"><svg viewBox="0 0 64 34" aria-label="${vals.map((v) => fmt(v, metric)).join(' → ')}"><polyline points="${pts.map((p) => p.join(' ')).join(' ')}"/>${pts.map(([x, y], i) => `<circle class="l${i}" cx="${x}" cy="${y}" r="2.6"/>`).join('')}</svg></td>`
+  }
   function panel(task, title) {
     const list = entries(task).sort((a, b) => (key(b) ?? -1) - (key(a) ?? -1) || (b.by.moderate?.sr ?? 0) - (a.by.moderate?.sr ?? 0) || a.name.localeCompare(b.name))
     const top = Object.fromEntries(LEVELS.map(([lv]) => [lv,
@@ -132,6 +139,7 @@ export function leaderboard(root, data, methods) {
             const best = !isRef(e) && v > 0 && v === top[lv]
             return `<td class="${lv === sort ? 'sorted' : ''} ${best ? 'best' : ''}">${fmt(v, metric)}</td>`
           }).join('') +
+          trend(e) +
           '</tr>'
         )
       })
@@ -139,10 +147,10 @@ export function leaderboard(root, data, methods) {
     const head = '<tr><th class="m" scope="col">Method</th>' +
       LEVELS.map(([lv, name, ped]) =>
         `<th scope="col" aria-sort="${sort === lv ? 'descending' : 'none'}"><button data-key="${lv}">${name}${sort === lv ? ' ↓' : ''}<small>${ped}</small></button></th>`
-      ).join('') + '</tr>'
+      ).join('') + '<th class="trend" scope="col"><span class="lvKey" aria-label="Static to High"><i class="l0"></i><i class="l1"></i><i class="l2"></i></span></th></tr>'
     return (
       '<section class="panel" data-panel="' + task + '"><header><h3>' + title + '</h3><span>' + list.filter((e) => !isRef(e)).length + ' systems · ' + metrics[metric][0] + ' (%)</span></header>' +
-      '<div class="scroller" tabindex="0" aria-label="' + title + ' table"><table class="lb lb3"><colgroup><col class="method"><col span="3" class="density"></colgroup><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></section>'
+      '<div class="scroller" tabindex="0" aria-label="' + title + ' table"><table class="lb lb3"><colgroup><col class="method"><col span="3" class="density"><col class="trend"></colgroup><thead>' + head + '</thead><tbody>' + body + '</tbody></table></div></section>'
     )
   }
   function render() {

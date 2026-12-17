@@ -355,7 +355,7 @@ function hero() {
 // Lay out the affiliation rows before framing the portrait cover.
 const institutions = [
   ['shanghaitech', 'ShanghaiTech University', 'ShanghaiTech'],
-  ['sii', 'Shanghai Innovation Institute', 'SII'],
+  ['sii', 'Shanghai Innovation Institute (ESI Lab)', 'SII'],
   ['seu', 'Southeast University', 'SEU'],
   ['fudan', 'Fudan University', 'FDU'],
   ['ustc', 'University of Science and Technology of China', 'USTC'],

@@ -504,6 +504,19 @@ svg {
     background 0.2s,
     transform 0.2s;
 }
+@media (max-width: 659px) {
+  .heroText .actions {max-width: 340px}
+}
+@media (max-width: 385px) {
+  .heroText .actions {max-width: 260px}
+}
+@media (min-width: 660px) and (max-width: 820px) {
+  .actions .btn {
+    padding-inline: 10px;
+    gap: 6px;
+    font-size: 14px;
+  }
+}
 .btn:hover {
   background: rgb(255 255 255 / 0.17);
 }

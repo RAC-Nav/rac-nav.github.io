@@ -9,18 +9,6 @@ const icon = (id) => '<svg aria-hidden="true"><use href="#i-' + id + '"/></svg>'
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
 const local = ['127.0.0.1', 'localhost'].includes(location.hostname)
 
-// Release links. Empty entries stay hidden on the public site.
-const release = { paper: 'assets/RAC-Nav.pdf', code: '', dataset: '' }
-for (const a of $$('[data-release]')) {
-  const url = release[a.dataset.release]
-  if (url) {
-    a.href = url
-    a.target = '_blank'
-    a.rel = 'noopener'
-    a.hidden = false
-  } else a.hidden = true
-}
-
 /** Segmented buttons. Returns activate(i). */
 function tabs(el, labels, select, init = 0) {
   el.innerHTML = labels.map((name, i) => '<button data-i="' + i + '">' + name + '</button>').join('')
